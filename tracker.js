@@ -1,4 +1,4 @@
-// v=4
+// v=5
 // ==UserScript==
 // @name         متابعة المعلمين
 // @version      1.0
@@ -39,19 +39,22 @@ async function courseLog(id){
  return out}
 let rows=[],teachers=new Set(),failed=[];
 const box=document.createElement("div");box.dir="rtl";
-box.style.cssText="position:fixed;inset:0;z-index:99999;background:#fff;color:#1d2733;overflow:auto;padding:16px;display:none";
+box.style.cssText="position:fixed;top:0;left:0;right:0;bottom:64px;z-index:99999;background:#fff;color:#1d2733;overflow:auto;padding:16px;display:none";
 box.innerHTML='<style>#tt table{border-collapse:collapse;width:100%}#tt td,#tt th{border:1px solid #ccd5dc;padding:6px;text-align:right}#tt button,#tt input{padding:7px;margin:3px}</style><div id="tt"><button id="ttx">إغلاق</button><h2>متابعة المعلمين</h2><label>من <input type="date" id="ttf"></label><label>إلى <input type="date" id="ttt"></label><button id="ttr">تحديث</button><button id="ttc">مشاركة التقرير</button><p id="ttm" role="status"></p><div id="tto"></div></div>';
-const open=document.createElement("button");open.textContent="⌂ الرئيسية";
-open.style.cssText="position:fixed;bottom:20px;left:20px;z-index:99998;padding:12px 16px;background:#3b3486;color:#fff;border:0;border-radius:24px";
+const nav=document.createElement("div");nav.dir="rtl";
+nav.style.cssText="position:fixed;bottom:0;left:0;right:0;height:64px;z-index:100000;background:#fff;border-top:1px solid #e1def0;display:flex";
+nav.innerHTML=[["home","🏠","الرئيسية"],["site","🎓","مودل"],["settings","⚙️","الإعدادات"]].map(([t,i,l])=>'<button data-tab="'+t+'" style="flex:1;border:0;background:none;color:#221f3a;font-size:13px"><span style="display:block;font-size:20px">'+i+"</span>"+l+"</button>").join("");
+document.body.style.paddingBottom="72px";
 const home=document.createElement("div");home.dir="rtl";
-home.style.cssText="position:fixed;inset:0;z-index:99999;background:#f6f5fb;color:#221f3a;overflow:auto;display:none";
-document.body.append(open,home,box);
+home.style.cssText="position:fixed;top:0;left:0;right:0;bottom:64px;z-index:99999;background:#f6f5fb;color:#221f3a;overflow:auto;display:none";
+document.body.append(home,box,nav);
 const groups=[
  ["المتابعة","#0f7b55",[["👩‍🏫","نشاط المعلمين","report"],["🗓️","ملخص الأسبوع","week"],["📚","مقرراتي","courses"],["⏰","المواعيد القادمة","events"]]],
  ["التواصل","#b4531a",[["💬","الرسائل","/message/index.php"],["🔔","الإشعارات","/message/output/popup/notifications.php"],["📅","التقويم","/calendar/view.php?view=month"]]],
- ["الحساب","#3b3486",[["🌐","الموقع الكامل","site"],["🔑","كلمة المرور","/login/change_password.php"],["⚙️","رابط المنصة","change"],["🧹","نسيان الحساب","forget"]]]];
+ ["الحساب","#3b3486",[["🌐","الموقع الكامل","site"],["🔑","كلمة المرور","/login/change_password.php"]]]];
 function header(title,back){return'<div style="background:#3b3486;color:#fff;padding:18px 16px;display:flex;justify-content:space-between;align-items:center"><b style="font-size:21px">'+title+"</b>"+(back?'<button data-go="home" style="padding:8px 14px;border:0;border-radius:8px">رجوع</button>':"")+"</div>"}
 function showHome(){
+ box.style.display="none";mark("home");
  home.innerHTML=header("متابعة المعلمين")+'<div style="padding:4px 14px 30px">'+groups.map(([t,color,items])=>'<h3 style="color:'+color+';margin:18px 0 8px">'+t+'</h3><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">'+items.map(([icon,label,go])=>'<button data-go="'+go+'" style="background:#fff;color:#221f3a;border:1px solid #e1def0;border-radius:16px;padding:14px 4px;font-size:14px;min-height:96px"><span style="font-size:28px;display:block;margin-bottom:6px">'+icon+"</span>"+label+"</button>").join("")+"</div>").join("")+"</div>";
  home.style.display="block"}
 async function showList(title,fetchItems){
@@ -64,11 +67,36 @@ const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+Stri
 function showReport(week){
  $("ttf").value=week?iso(new Date(Date.now()-6*864e5)):"";$("ttt").value=week?iso(new Date()):"";
  home.style.display="none";box.style.display="block";if($("ttr").disabled)return;if(!rows.length&&!teachers.size)load();else render()}
+const app=window.TTApp||{};
+const mark=t=>nav.querySelectorAll("button").forEach(b=>{b.style.background=b.dataset.tab===t?"#ecebfb":"none"});
+let myName="";
+async function fetchName(){
+ if(myName)return myName;
+ try{const r=await get(root+"/user/profile.php"),d=new DOMParser().parseFromString(r.text,"text/html"),h=d.querySelector(".page-header-headings h1,#page-header h1");myName=h?h.textContent.trim():""}catch{}
+ if(myName&&app.setName)app.setName(myName);return myName}
+const card=(title,body)=>'<div style="background:#fff;border:1px solid #e1def0;border-radius:14px;padding:14px;margin-bottom:12px"><b>'+title+"</b>"+body+"</div>";
+const action=(label,go,user)=>'<button data-go="'+go+'"'+(user===undefined?"":' data-user="'+esc(user)+'"')+' style="padding:9px 14px;margin:8px 0 0 8px;border:0;border-radius:10px;background:#3b3486;color:#fff">'+label+"</button>";
+function showSettings(){
+ mark("settings");box.style.display="none";
+ let list=[];try{list=app.accountList?JSON.parse(app.accountList()):[]}catch{}
+ const me=list.find(a=>a.active);
+ const others=list.filter(a=>!a.active).map(a=>'<div style="border-top:1px solid #eee;margin-top:10px;padding-top:6px">'+esc(a.n||a.u)+"<br>"+action("دخول","switch",a.u)+action("حذف","remove",a.u)+"</div>").join("");
+ home.innerHTML=header("الإعدادات")+'<div style="padding:14px">'
+ +card("المعلم الحالي",'<p id="ttname">'+esc((me&&me.n)||myName||(me&&me.u)||"…")+"</p>")
+ +(app.accountList?card("التبديل بين المعلمين",others+"<div>"+action("+ إضافة معلم","switch","")+action("نسيان كل الحسابات","forget")+"</div>"):card("التبديل بين المعلمين","<p>ثبّت آخر نسخة من التطبيق لتفعيل هاي الميزة.</p>"))
+ +card("رابط المنصة المحفوظ",'<p dir="ltr" style="word-break:break-all">'+esc((app.site&&app.site())||root)+"</p>"+action("تغيير الرابط","change"))
+ +card("التحديث",'<p id="ttup" role="status">نسخة الشاشات: 5</p>'+(app.checkUpdate?action("فحص التحديث","update"):""))
+ +"</div>";
+ home.style.display="block";
+ fetchName().then(n=>{const el=home.querySelector("#ttname");if(n&&el)el.textContent=n})}
+window.__ttUpdate=m=>{const el=home.querySelector("#ttup");if(el)el.textContent=m};
+nav.onclick=e=>{const b=e.target.closest("button");if(!b)return;const t=b.dataset.tab;
+ if(t==="home")showHome();else if(t==="settings")showSettings();else{home.style.display="none";box.style.display="none";mark("site")}};
 home.onclick=e=>{const b=e.target.closest("button");if(!b)return;const g=b.dataset.go,u=b.dataset.url;
  if(u){if(u.startsWith(root+"/"))location.href=u;return}
  if(g==="home")showHome();else if(g==="report")showReport(false);else if(g==="week")showReport(true);
  else if(g==="courses")showList("مقرراتي",myCourses);else if(g==="events")showList("المواعيد القادمة",events);
- else if(g==="site")home.style.display="none";else if(g==="change")window.TTApp.changeSite();else if(g==="forget"){window.TTApp.forgetLogin();alert("تم حذف الحساب المحفوظ من الجوال.")}else location.href=root+g};
+ else if(g==="site"){home.style.display="none";mark("site")}else if(g==="change")window.TTApp.changeSite();else if(g==="forget"){if(confirm("حذف كل الحسابات المحفوظة من الجوال؟")){app.forgetLogin();showSettings()}}else if(g==="switch")app.switchAccount(b.dataset.user);else if(g==="remove"){if(confirm("حذف هذا الحساب من الجوال؟")){app.removeAccount(b.dataset.user);showSettings()}}else if(g==="update"){home.querySelector("#ttup").textContent="جارٍ الفحص…";app.checkUpdate()}else location.href=root+g};
 const $=id=>box.querySelector("#"+id);
 const filtered=()=>rows.filter(r=>(!$("ttf").value||r.day>=$("ttf").value)&&(!$("ttt").value||(r.day&&r.day<=$("ttt").value)));
 function render(){
@@ -92,9 +120,9 @@ async function load(){
   $("ttm").textContent="تم. قرأت "+(courses.length-failed.length)+" من "+courses.length+" مساق.";render()
  }catch(e){$("ttm").textContent=e.message}
  $("ttr").disabled=false}
-open.onclick=showHome;
+mark("site");fetchName();
 $("ttx").textContent="رجوع";$("ttx").onclick=()=>{box.style.display="none";showHome()};
-if(/\/my\/?(index\.php)?$/.test(location.pathname))showHome();$("ttr").onclick=load;$("ttf").onchange=$("ttt").onchange=render;
+if(/\/my\/?(index\.php)?$/.test(location.pathname)||location.href.replace(/\/(index\.php)?$/,"")===root)showHome();$("ttr").onclick=load;$("ttf").onchange=$("ttt").onchange=render;
 $("ttc").onclick=()=>{const cell=v=>{v=String(v??"");if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
  window.TTApp.share([["المعلم","المساق","النشاط","النوع","التاريخ"],...filtered().map(r=>[r.who,r.course,r.name,typeName(r.type),r.time])].map(r=>r.map(cell).join(",")).join("\r\n"))};
 })();
