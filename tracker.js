@@ -1,4 +1,4 @@
-// v=3
+// v=4
 // ==UserScript==
 // @name         متابعة المعلمين
 // @version      1.0
@@ -49,7 +49,7 @@ document.body.append(open,home,box);
 const groups=[
  ["المتابعة","#0f7b55",[["👩‍🏫","نشاط المعلمين","report"],["🗓️","ملخص الأسبوع","week"],["📚","مقرراتي","courses"],["⏰","المواعيد القادمة","events"]]],
  ["التواصل","#b4531a",[["💬","الرسائل","/message/index.php"],["🔔","الإشعارات","/message/output/popup/notifications.php"],["📅","التقويم","/calendar/view.php?view=month"]]],
- ["الحساب","#3b3486",[["🌐","الموقع الكامل","site"],["🔑","كلمة المرور","/login/change_password.php"],["⚙️","رابط المنصة","change"]]]];
+ ["الحساب","#3b3486",[["🌐","الموقع الكامل","site"],["🔑","كلمة المرور","/login/change_password.php"],["⚙️","رابط المنصة","change"],["🧹","نسيان الحساب","forget"]]]];
 function header(title,back){return'<div style="background:#3b3486;color:#fff;padding:18px 16px;display:flex;justify-content:space-between;align-items:center"><b style="font-size:21px">'+title+"</b>"+(back?'<button data-go="home" style="padding:8px 14px;border:0;border-radius:8px">رجوع</button>':"")+"</div>"}
 function showHome(){
  home.innerHTML=header("متابعة المعلمين")+'<div style="padding:4px 14px 30px">'+groups.map(([t,color,items])=>'<h3 style="color:'+color+';margin:18px 0 8px">'+t+'</h3><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">'+items.map(([icon,label,go])=>'<button data-go="'+go+'" style="background:#fff;color:#221f3a;border:1px solid #e1def0;border-radius:16px;padding:14px 4px;font-size:14px;min-height:96px"><span style="font-size:28px;display:block;margin-bottom:6px">'+icon+"</span>"+label+"</button>").join("")+"</div>").join("")+"</div>";
@@ -68,7 +68,7 @@ home.onclick=e=>{const b=e.target.closest("button");if(!b)return;const g=b.datas
  if(u){if(u.startsWith(root+"/"))location.href=u;return}
  if(g==="home")showHome();else if(g==="report")showReport(false);else if(g==="week")showReport(true);
  else if(g==="courses")showList("مقرراتي",myCourses);else if(g==="events")showList("المواعيد القادمة",events);
- else if(g==="site")home.style.display="none";else if(g==="change")window.TTApp.changeSite();else location.href=root+g};
+ else if(g==="site")home.style.display="none";else if(g==="change")window.TTApp.changeSite();else if(g==="forget"){window.TTApp.forgetLogin();alert("تم حذف الحساب المحفوظ من الجوال.")}else location.href=root+g};
 const $=id=>box.querySelector("#"+id);
 const filtered=()=>rows.filter(r=>(!$("ttf").value||r.day>=$("ttf").value)&&(!$("ttt").value||(r.day&&r.day<=$("ttt").value)));
 function render(){
