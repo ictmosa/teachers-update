@@ -1,4 +1,4 @@
-// v=15
+// v=16
 // ==UserScript==
 // @name         متابعة المعلمين
 // @version      1.0
@@ -38,14 +38,15 @@ async function courseLog(id){
   if(m)out.push({who:row[iN],name:String(row[iC]).replace(/^[^:]+:\s*/,""),type:m[1],time:row[iT],day:day(row[iT])})}
  return out}
 let rows=[],teachers=new Set(),failed=[];
-const box=document.createElement("div");box.dir="rtl";
+const look=document.createElement("style");look.textContent=".ttui{direction:rtl;text-align:right}.ttui p,.ttui h2,.ttui h3,.ttui label,.ttui summary,.ttui input,.ttui textarea,.ttui select{text-align:right}.ttui [dir=ltr]{text-align:left}";document.head.append(look);
+const box=document.createElement("div");box.dir="rtl";box.className="ttui";
 box.style.cssText="position:fixed;top:0;left:0;right:0;bottom:64px;z-index:99999;background:#fff;color:#1d2733;overflow:auto;padding:16px;display:none";
 box.innerHTML='<style>#tt table{border-collapse:collapse;width:100%}#tt td,#tt th{border:1px solid #ccd5dc;padding:6px;text-align:right}#tt button,#tt input{padding:7px;margin:3px}</style><div id="tt"><button id="ttx">إغلاق</button><h2>متابعة المعلمين</h2><label>من <input type="date" id="ttf"></label><label>إلى <input type="date" id="ttt"></label><button id="ttr">مزامنة</button><button id="ttc">مشاركة التقرير</button><p id="ttm" role="status"></p><div id="tto"></div></div>';
 const nav=document.createElement("div");nav.dir="rtl";
 nav.style.cssText="position:fixed;bottom:0;left:0;right:0;height:64px;z-index:100000;background:#fff;border-top:1px solid #e1def0;display:flex";
 nav.innerHTML=[["home","🏠","الرئيسية"],["site","🎓","مودل"],["settings","⚙️","الإعدادات"]].map(([t,i,l])=>'<button data-tab="'+t+'" style="flex:1;border:0;background:none;color:#221f3a;font-size:13px"><span style="display:block;font-size:20px">'+i+"</span>"+l+"</button>").join("");
 document.body.style.paddingBottom="72px";
-const home=document.createElement("div");home.dir="rtl";
+const home=document.createElement("div");home.dir="rtl";home.className="ttui";
 home.style.cssText="position:fixed;top:0;left:0;right:0;bottom:64px;z-index:99999;background:#f6f5fb;color:#221f3a;overflow:auto;display:none";
 document.body.append(home,box,nav);
 const groups=[
@@ -78,6 +79,12 @@ async function fetchName(force){
  return name}
 const card=(title,body)=>'<div style="background:#fff;border:1px solid #e1def0;border-radius:14px;padding:14px;margin-bottom:12px"><b>'+title+"</b>"+body+"</div>";
 const action=(label,go,user)=>'<button data-go="'+go+'"'+(user===undefined?"":' data-user="'+esc(user)+'"')+' style="padding:9px 14px;margin:8px 0 0 8px;border:0;border-radius:10px;background:#3b3486;color:#fff">'+label+"</button>";
+const NEWS=[[16,["كل الشاشات ثابتة على اليمين","تبديل الحساب بيدخل تلقائي من داخل البرنامج","البرنامج بيفتح على الصفحة الرئيسية","رقم التحديث وشو الجديد بالإعدادات"]],
+[15,["أسئلة الاختبار بخمسة أنواع، مع صور وإفادات"]],
+[14,["صندوق كتابة بأدوات التنسيق، وإدراج صورة وملف"]],
+[13,["قائمة «أضف نشاطًا أو موردًا»، وخيارات كل نوع، ومنشور في منتدى"]]];
+const versionCard=()=>{let n=0;try{n=app.build?app.build():0}catch{}
+ return card("التحديث",(n?'<p style="margin:6px 0;font-size:18px">رقم التحديث: <b>'+n+"</b></p>":"")+'<p id="ttup" role="status" style="margin:6px 0">نسخة الشاشات: '+NEWS[0][0]+"</p>"+(app.checkUpdate?action("فحص التحديث","update"):"")+'<p style="font-weight:bold;margin:12px 0 4px">شو الجديد</p>'+NEWS.map(([v,list],i)=>(i?'<details><summary style="color:#6a6787">نسخة الشاشات '+v+"</summary>":"")+'<ul style="margin:4px 0;padding-right:20px;padding-left:0">'+list.map(x=>"<li>"+x+"</li>").join("")+"</ul>"+(i?"</details>":"")).join(""))};
 function showSettings(){
  mark("settings");box.style.display="none";
  let list=[];try{list=app.accountList?JSON.parse(app.accountList()):[]}catch{}
@@ -87,7 +94,7 @@ function showSettings(){
  +card("المعلم الحالي",'<p id="ttname">'+esc((me&&me.n)||myName||(me&&me.u)||"…")+"</p>")
  +(app.accountList?card("التبديل بين المعلمين",others+"<div>"+action("+ إضافة معلم","switch","")+action("نسيان كل الحسابات","forget")+"</div>"):card("التبديل بين المعلمين","<p>ثبّت آخر نسخة من التطبيق لتفعيل هاي الميزة.</p>"))
  +card("رابط المنصة المحفوظ",'<p dir="ltr" style="word-break:break-all">'+esc((app.site&&app.site())||root)+"</p>"+action("تغيير الرابط","change"))
- +card("التحديث",'<p id="ttup" role="status">نسخة الشاشات: 15</p>'+(app.checkUpdate?action("فحص التحديث","update"):""))
+ +versionCard()
  +updateCard()+"</div>";
  home.style.display="block";
  fetchName().then(n=>{const el=home.querySelector("#ttname");if(n&&el)el.textContent=n})}
@@ -225,7 +232,7 @@ function drawPeople(){
  const old=teacher&&list.some(p=>!p.courses)?'<p style="color:#a3303a">اعمل «مزامنة» مرة وحدة عشان يظهر اسم المستخدم وكل المقررات.</p>':"";
  const info=p=>teacher?[p.u?"اسم المستخدم: "+p.u:"",(p.courses||[p.courseName]).join("، ")].filter(Boolean).join(" • "):p.courseName;
  el.innerHTML=old+(teacher&&list.length?'<p style="font-size:13px;color:#6a6787">عدد المعلمين: '+list.length+"</p>":"")+((teacher?list:list.slice(0,60)).map(p=>'<button data-go="pwpick" data-user="'+p.id+'" style="display:block;width:100%;text-align:right;background:#fff;color:#221f3a;border:1px solid #e1def0;border-radius:12px;padding:12px;margin-bottom:8px">'+esc(p.name)+'<br><small style="color:#6a6787">'+esc(info(p))+"</small></button>").join("")||"<p>لا توجد نتائج.</p>")}
-const popup=document.createElement("div");popup.dir="rtl";
+const popup=document.createElement("div");popup.dir="rtl";popup.className="ttui";
 popup.style.cssText="position:fixed;inset:0;z-index:100001;background:rgba(20,18,50,.55);display:none;overflow:auto;padding:24px 14px;box-sizing:border-box";
 document.body.append(popup);
 const sheet=html=>{popup.innerHTML='<div style="background:#fff;color:#221f3a;border-radius:20px;padding:18px;max-width:460px;margin:auto">'+html+"</div>";popup.style.display="block"};
@@ -233,7 +240,7 @@ const closePopup=()=>{popup.style.display="none";popup.innerHTML=""};
 const btn=(label,id,plain)=>'<button id="'+id+'" style="display:block;width:100%;padding:13px;margin-top:8px;border-radius:12px;font-size:15px;'+(plain?"background:#f1f0fa;color:#221f3a;border:1px solid #cfcbe4":"background:#3b3486;color:#fff;border:0")+'">'+label+"</button>";
 // own confirmation window: works even where the system one is not shown
 function ask(text){return new Promise(done=>{
- const box2=document.createElement("div");box2.dir="rtl";box2.style.cssText="position:fixed;inset:0;z-index:100002;background:rgba(20,18,50,.65);display:flex;align-items:center;justify-content:center;padding:20px";
+ const box2=document.createElement("div");box2.dir="rtl";box2.className="ttui";box2.style.cssText="position:fixed;inset:0;z-index:100002;background:rgba(20,18,50,.65);display:flex;align-items:center;justify-content:center;padding:20px";
  box2.innerHTML='<div style="background:#fff;color:#221f3a;border-radius:18px;padding:18px;width:100%;max-width:380px"><p style="white-space:pre-line;margin:0 0 8px">'+esc(text)+"</p>"+btn("نعم، متأكد","ttyes")+btn("إلغاء","ttno",true)+"</div>";
  document.body.append(box2);
  box2.querySelector("#ttyes").onclick=()=>{box2.remove();done(true)};box2.querySelector("#ttno").onclick=()=>{box2.remove();done(false)}})}
@@ -720,7 +727,8 @@ function featureClick(g,u){
 if(window.TT_OFFLINE){nav.style.display="none";home.style.bottom="0";showPrep();prepAlert()}else{
 mark("site");fetchName().then(n=>{const el=$h("#ttfull");if(n&&el)el.textContent=n});
 $("ttx").textContent="رجوع";$("ttx").onclick=()=>{box.style.display="none";showHome()};
-if(/\/my\/?(index\.php)?$/.test(location.pathname)||location.href.replace(/\/(index\.php)?$/,"")===root)showHome();
+if((app.startHome&&app.startHome())||/\/my\/?(index\.php)?$/.test(location.pathname)||location.href.replace(/\/(index\.php)?$/,"")===root)showHome();
+if(app.ready)app.ready();
 if(read("auto",false))publish()}$("ttr").onclick=()=>sync();$("ttf").onchange=$("ttt").onchange=render;
 $("ttc").onclick=()=>{const cell=v=>{v=String(v??"");if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
  window.TTApp.share([["المعلم","المساق","النشاط","النوع","التاريخ"],...filtered().map(r=>[r.who,r.course,r.name,typeName(r.type),r.time])].map(r=>r.map(cell).join(",")).join("\r\n"))};
