@@ -1,4 +1,4 @@
-// v=8
+// v=9
 // ==UserScript==
 // @name         متابعة المعلمين
 // @version      1.0
@@ -40,7 +40,7 @@ async function courseLog(id){
 let rows=[],teachers=new Set(),failed=[];
 const box=document.createElement("div");box.dir="rtl";
 box.style.cssText="position:fixed;top:0;left:0;right:0;bottom:64px;z-index:99999;background:#fff;color:#1d2733;overflow:auto;padding:16px;display:none";
-box.innerHTML='<style>#tt table{border-collapse:collapse;width:100%}#tt td,#tt th{border:1px solid #ccd5dc;padding:6px;text-align:right}#tt button,#tt input{padding:7px;margin:3px}</style><div id="tt"><button id="ttx">إغلاق</button><h2>متابعة المعلمين</h2><label>من <input type="date" id="ttf"></label><label>إلى <input type="date" id="ttt"></label><button id="ttr">تحديث</button><button id="ttc">مشاركة التقرير</button><p id="ttm" role="status"></p><div id="tto"></div></div>';
+box.innerHTML='<style>#tt table{border-collapse:collapse;width:100%}#tt td,#tt th{border:1px solid #ccd5dc;padding:6px;text-align:right}#tt button,#tt input{padding:7px;margin:3px}</style><div id="tt"><button id="ttx">إغلاق</button><h2>متابعة المعلمين</h2><label>من <input type="date" id="ttf"></label><label>إلى <input type="date" id="ttt"></label><button id="ttr">مزامنة</button><button id="ttc">مشاركة التقرير</button><p id="ttm" role="status"></p><div id="tto"></div></div>';
 const nav=document.createElement("div");nav.dir="rtl";
 nav.style.cssText="position:fixed;bottom:0;left:0;right:0;height:64px;z-index:100000;background:#fff;border-top:1px solid #e1def0;display:flex";
 nav.innerHTML=[["home","🏠","الرئيسية"],["site","🎓","مودل"],["settings","⚙️","الإعدادات"]].map(([t,i,l])=>'<button data-tab="'+t+'" style="flex:1;border:0;background:none;color:#221f3a;font-size:13px"><span style="display:block;font-size:20px">'+i+"</span>"+l+"</button>").join("");
@@ -61,18 +61,21 @@ async function showList(title,fetchItems){
  home.innerHTML=header(title,true)+'<div style="padding:14px" id="ttl">جارٍ التحميل…</div>';const el=home.querySelector("#ttl");
  try{const items=await fetchItems();if(el.isConnected)el.innerHTML=items.map(([name,sub,url])=>'<button data-url="'+esc(url)+'" style="display:block;width:100%;text-align:right;background:#fff;color:#221f3a;border:1px solid #e1def0;border-radius:12px;padding:12px;margin-bottom:8px;font-size:15px">'+esc(name)+'<br><small style="color:#6a6787">'+esc(sub)+"</small></button>").join("")||"ما في إشي لعرضه."}
  catch(e){el.textContent=e.message}}
-const myCourses=async()=>(await ajax("core_course_get_enrolled_courses_by_timeline_classification",{classification:"all",limit:0,offset:0,sort:"fullname"})).courses.map(c=>[c.fullname,c.coursecategory||"",c.viewurl]);
+const myCourses=async()=>{const c=read(mine("cache"),null);if(!c)throw Error("اعمل «مزامنة» من الصفحة الرئيسية أولًا.");return c.courses.map(x=>[x.name,x.category||"",x.url||""])};
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 function showReport(week){
  $("ttf").value=week?iso(new Date(Date.now()-6*864e5)):"";$("ttt").value=week?iso(new Date()):"";
- home.style.display="none";box.style.display="block";if($("ttr").disabled)return;if(!rows.length&&!teachers.size)load();else render()}
+ home.style.display="none";box.style.display="block";load()}
 const app=window.TTApp||{};
 const mark=t=>nav.querySelectorAll("button").forEach(b=>{b.style.background=b.dataset.tab===t?"#ecebfb":"none"});
 let myName="";
-async function fetchName(){
- if(myName)return myName;
- try{const r=await get(root+"/user/profile.php"),d=new DOMParser().parseFromString(r.text,"text/html"),h=d.querySelector(".page-header-headings h1,#page-header h1");myName=h?h.textContent.trim():""}catch{}
- if(myName&&app.setName)app.setName(myName);return myName}
+async function fetchName(force){
+ if(!force){const saved=fullName();if(saved)return saved}
+ let name="";
+ try{const token=await getToken();if(token){const q=new URLSearchParams({wstoken:token,wsfunction:"core_webservice_get_site_info",moodlewsrestformat:"json"});name=(await(await fetch(root+"/webservice/rest/server.php",{method:"POST",body:q})).json()).fullname||""}}catch{}
+ if(!name)try{const r=await get(root+"/user/profile.php"),d=new DOMParser().parseFromString(r.text,"text/html"),h=d.querySelector(".page-header-headings h1,#page-header h1"),t=(d.title||"").split("|")[0];name=(h&&h.textContent.trim())||(t.includes(":")?t.split(":")[0].trim():"")}catch{}
+ if(name){myName=name;if(app.setName)app.setName(name)}
+ return name}
 const card=(title,body)=>'<div style="background:#fff;border:1px solid #e1def0;border-radius:14px;padding:14px;margin-bottom:12px"><b>'+title+"</b>"+body+"</div>";
 const action=(label,go,user)=>'<button data-go="'+go+'"'+(user===undefined?"":' data-user="'+esc(user)+'"')+' style="padding:9px 14px;margin:8px 0 0 8px;border:0;border-radius:10px;background:#3b3486;color:#fff">'+label+"</button>";
 function showSettings(){
@@ -84,7 +87,7 @@ function showSettings(){
  +card("المعلم الحالي",'<p id="ttname">'+esc((me&&me.n)||myName||(me&&me.u)||"…")+"</p>")
  +(app.accountList?card("التبديل بين المعلمين",others+"<div>"+action("+ إضافة معلم","switch","")+action("نسيان كل الحسابات","forget")+"</div>"):card("التبديل بين المعلمين","<p>ثبّت آخر نسخة من التطبيق لتفعيل هاي الميزة.</p>"))
  +card("رابط المنصة المحفوظ",'<p dir="ltr" style="word-break:break-all">'+esc((app.site&&app.site())||root)+"</p>"+action("تغيير الرابط","change"))
- +card("التحديث",'<p id="ttup" role="status">نسخة الشاشات: 8</p>'+(app.checkUpdate?action("فحص التحديث","update"):""))
+ +card("التحديث",'<p id="ttup" role="status">نسخة الشاشات: 9</p>'+(app.checkUpdate?action("فحص التحديث","update"):""))
  +"</div>";
  home.style.display="block";
  fetchName().then(n=>{const el=home.querySelector("#ttname");if(n&&el)el.textContent=n})}
@@ -92,6 +95,7 @@ window.__ttUpdate=m=>{const el=home.querySelector("#ttup");if(el)el.textContent=
 nav.onclick=e=>{const b=e.target.closest("button");if(!b)return;const t=b.dataset.tab;
  if(t==="home")showHome();else if(t==="settings")showSettings();else{home.style.display="none";box.style.display="none";mark("site")}};
 home.onclick=e=>{const b=e.target.closest("button");if(!b)return;const g=b.dataset.go,u=b.dataset.url;
+ if(syncing&&(u||g==="supportopen"||(g&&g.startsWith("/")))&&!confirm("المزامنة شغالة، وإذا فتحت صفحة تانية بتوقف. تكمل؟"))return;
  if(u){if(u.startsWith(root+"/"))location.href=u;return}
  if(g==="home")showHome();else if(g==="report")showReport(false);else if(g==="week")showReport(true);
  else if(g==="courses")showList("مقرراتي",myCourses);else if(featureClick(g,b.dataset.user)){}
@@ -106,25 +110,22 @@ function render(){
  const none=[...teachers].filter(n=>!by[n]);
  if(none.length)h+="<h3>ما ظهرت لهم إضافات</h3><p>"+none.map(esc).join("<br>")+"</p>";
  $("tto").innerHTML=h}
-async function load(){
- $("ttm").textContent="جارٍ جلب قائمة المساقات…";$("ttr").disabled=true;rows=[];teachers=new Set();failed=[];$("tto").innerHTML="";
- try{
-  const courses=(await ajax("core_course_get_enrolled_courses_by_timeline_classification",{classification:"all",limit:0,offset:0,sort:"fullname"})).courses;
-  let n=0;
-  for(const c of courses){$("ttm").textContent="جارٍ قراءة "+(++n)+" من "+courses.length+": "+c.fullname;
-   try{
-    const list=await courseLog(c.id);list.forEach(r=>{r.course=c.fullname;rows.push(r)});
-    try{const d=await ajax("core_course_get_courses_by_field",{field:"id",value:String(c.id)});(d.courses[0].contacts||[]).forEach(p=>teachers.add(p.fullname))}catch{}
-   }catch(e){failed.push(c.fullname+": "+e.message)}}
-  $("ttm").textContent="تم. قرأت "+(courses.length-failed.length)+" من "+courses.length+" مساق.";render()
- }catch(e){$("ttm").textContent=e.message}
- $("ttr").disabled=false}
+function load(){
+ const r=read(mine("report"),null);
+ rows=r?r.rows:[];teachers=new Set(r?r.teachers:[]);failed=r?r.failed:[];
+ $("ttm").textContent=r?"آخر مزامنة: "+when(r.at):"ما في تقرير محفوظ. اضغط «مزامنة».";
+ if(r)render();else $("tto").innerHTML=""}
 /* ---------- تخزين على الجوال، لكل حساب لحاله ---------- */
-let accounts=[];try{accounts=app.accountList?JSON.parse(app.accountList()):[]}catch{}
-const meAcc=()=>accounts.find(a=>a.active)||{u:"default",n:""};
+let accounts=[];
+const refreshAccounts=()=>{try{if(app.accountList)accounts=JSON.parse(app.accountList())}catch{}return accounts};
+refreshAccounts();
+const meAcc=()=>refreshAccounts().find(a=>a.active)||{u:"default",n:""};
 const read=(k,d)=>{try{const v=app.loadData?app.loadData(k):localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}};
 const write=(k,v)=>{try{if(app.saveData)app.saveData(k,JSON.stringify(v));else localStorage.setItem(k,JSON.stringify(v))}catch{}};
-const mine=k=>k+":"+meAcc().u;
+const mine=k=>{const u=meAcc().u,key=k+":"+u;
+ // data saved before the account was known belongs to the only account
+ if(u!=="default"&&accounts.length===1&&read(key,null)===null){const old=read(k+":default",null);if(old!==null){write(key,old);write(k+":default",null)}}
+ return key};
 const $h=s=>home.querySelector(s);
 const panel=(title,body)=>{box.style.display="none";home.innerHTML=header(title,!window.TT_OFFLINE)+'<div style="padding:14px">'+body+"</div>";home.style.display="block";home.scrollTop=0};
 const field='style="width:100%;box-sizing:border-box;padding:11px;margin:4px 0 10px;border:1px solid #cfcbe4;border-radius:10px;font:inherit;background:#fff;color:#221f3a"';
@@ -132,22 +133,41 @@ const doc=t=>new DOMParser().parseFromString(t,"text/html");
 async function page(path){const r=await fetch(root+path);const text=await r.text();if(/\/login\/index\.php/.test(r.url))throw Error("انتهت الجلسة. أعد تسجيل الدخول.");if(!r.ok)throw Error("المنصة رفضت فتح الصفحة (صلاحيات أو رابط غير موجود).");return{d:doc(text),url:r.url}}
 
 /* ---------- بطاقة الحساب والمزامنة ---------- */
+const ago=t=>{const m=Math.floor((Date.now()-t)/60000);return m<1?"الآن":m<60?"منذ "+m+" دقيقة":m<1440?"منذ "+Math.floor(m/60)+" ساعة":"منذ "+Math.floor(m/1440)+" يوم"};
+const when=t=>new Date(t).toLocaleString("ar-EG",{weekday:"long",day:"numeric",month:"numeric",hour:"numeric",minute:"2-digit"})+" ("+ago(t)+")";
+let syncing=false,syncMsg="";
+const fullName=()=>{const c=read(mine("cache"),null),m=meAcc();return(c&&c.name)||m.n||myName||""};
+function syncLine(){const c=read(mine("cache"),null);return syncing?syncMsg:syncMsg||(c?"🕒 آخر مزامنة: "+when(c.at):"لم تتم المزامنة بعد.")}
 function accountCard(){
  const c=read(mine("cache"),null),m=meAcc();
- return card(esc(m.n||myName||m.u),'<p style="color:#6a6787;margin:6px 0">'+esc(document.title.split("|").pop().trim()||"منصة Moodle")+'</p><p id="ttsync" role="status" style="margin:6px 0">'+(c?"آخر مزامنة: "+new Date(c.at).toLocaleString("ar-EG")+" ("+c.courses.length+" مقرر)":"لم تتم المزامنة بعد.")+"</p>"+action("🔄 مزامنة","sync")+action("👥 تبديل الحساب","settings"))}
-let syncing=false;
+ return card('<span id="ttfull" style="font-size:19px">'+esc(fullName()||m.u)+"</span>",'<p style="color:#6a6787;margin:6px 0">'+esc((c&&c.site)||document.title.split("|").pop().trim()||"منصة Moodle")+'</p><p id="ttsync" role="status" style="margin:6px 0">'+esc(syncLine())+(c?" · "+c.courses.length+" مقرر":"")+"</p>"+action("🔄 مزامنة","sync")+action("👥 تبديل الحساب","settings"))}
+function say(t){syncMsg=t;const e=$h("#ttsync");if(e)e.textContent=t;const r=$("ttm");if(r&&box.style.display!=="none")r.textContent=t}
+const keepAwake=on=>{try{if(app.keepAwake)app.keepAwake(on)}catch{}};
 async function sync(){
- if(syncing)return;syncing=true;const key=mine("cache"),say=t=>{const e=$h("#ttsync");if(e)e.textContent=t};
- try{say("جارٍ جلب المقررات…");
+ if(syncing)return;syncing=true;keepAwake(true);
+ const keyC=mine("cache"),keyP=mine("people"),keyR=mine("report"),old=read(keyC,null),oldR=read(keyR,null);
+ try{say("جارٍ جلب المقررات… خلي التطبيق مفتوح.");
   const list=(await ajax("core_course_get_enrolled_courses_by_timeline_classification",{classification:"all",limit:0,offset:0,sort:"fullname"})).courses;
-  const out=[];let n=0;
-  for(const c of list){say("مزامنة "+(++n)+" من "+list.length);let sections=[];
-   try{const st=JSON.parse(await ajax("core_courseformat_get_state",{courseid:c.id}));sections=st.section.map(s=>({n:+(s.number??s.section),t:s.title}))}catch{}
-   out.push({id:c.id,name:c.fullname,sections})}
-  write(key,{at:Date.now(),courses:out});const found=await buildIndex(out,say);
-  say("تمت المزامنة: "+out.length+" مقرر"+(found?"، "+found.list.length+" اسم.":"."));
- }catch(e){say(e.message)}
- syncing=false}
+  const out=[],logs=[],names=new Set(),bad=[];let n=0,readLogs=0;
+  for(const c of list){say("المقررات والنشاط: "+(++n)+" من "+list.length);
+   const before=old&&old.courses.find(x=>x.id===c.id);let sections=before?before.sections:[];
+   try{const st=JSON.parse(await ajax("core_courseformat_get_state",{courseid:c.id}));sections=st.section.map(x=>({n:+(x.number??x.section),t:x.title}))}catch{}
+   out.push({id:c.id,name:c.fullname,category:c.coursecategory||"",url:c.viewurl,sections});
+   try{const found=await courseLog(c.id);found.forEach(r=>{r.course=c.fullname;logs.push(r)});readLogs++;
+    try{const d=await ajax("core_course_get_courses_by_field",{field:"id",value:String(c.id)});(d.courses[0].contacts||[]).forEach(p=>names.add(p.fullname))}catch{}
+   }catch(e){bad.push(c.fullname+": "+e.message)}}
+  say("قراءة اسم المعلم…");
+  const name=await fetchName(true);
+  write(keyC,{at:Date.now(),courses:out,name:name||(old&&old.name)||"",site:document.title.split("|").pop().trim()});
+  // a failed part keeps what the previous sync saved
+  if(readLogs||!oldR)write(keyR,{at:Date.now(),rows:logs,teachers:[...names],failed:bad});
+  const people=await buildIndex(out,say,keyP);
+  syncing=false;say("");
+  if(!people||!people.list.length)say("تمت المزامنة، بس ما قدرت أقرأ الأسماء. القائمة القديمة محفوظة.");
+ }catch(e){syncing=false;say("تعذّرت المزامنة، والبيانات القديمة محفوظة. "+e.message)}
+ keepAwake(false);
+ if(home.style.display!=="none"&&$h("#ttfull"))showHome();
+ if(box.style.display!=="none"){const m=syncMsg;load();if(m)$("ttm").textContent=m}}
 
 /* ---------- كلمة المرور: بحث بكل المقررات ---------- */
 let people=[],pwCourse="",pwRole="student",pwQuery="";
@@ -168,8 +188,8 @@ async function webPage(courseid){
   if(id)out.push({id,name:x.textContent.trim(),ids:(text.match(/\d{6,}/g)||[]).join(" "),role:/طالب|student/i.test(text)?"student":/معلم|مدرس|teacher/i.test(text)?"teacher":""})});
  return out}
 let indexing=false;
-async function buildIndex(courses,say){
- if(indexing)return null;indexing=true;const key=mine("people"),all=new Map();let n=0,failed=0;
+async function buildIndex(courses,say,key){
+ if(indexing)return null;indexing=true;const all=new Map();let n=0,failed=0;
  try{const token=await getToken();
   for(const c of courses){say("قراءة الأسماء: "+(++n)+" من "+courses.length);
    try{let list;try{list=token?await webService(token,c.id):await webPage(c.id)}catch{list=await webPage(c.id)}
@@ -186,15 +206,10 @@ function showPasswords(){
  const c=read(mine("cache"),null);
  if(!c)return panel("تغيير كلمة المرور","<p>اعمل «مزامنة» من الصفحة الرئيسية أولًا.</p>");
  const data=read(mine("people"),null);people=data?data.list:[];
- panel("تغيير كلمة المرور",'<p style="color:#6a6787">اختر طالبًا أو معلّمًا، ثم غيّر كلمة المرور داخل التطبيق. البحث يشمل كل مقرراتك.</p>'+pwTabs()+'<input id="pwq" placeholder="الاسم أو رقم الهوية" value="'+esc(pwQuery)+'" '+field+'><p id="pwi" role="status" style="font-size:13px;color:#6a6787"></p>'+action("تحديث قائمة الأسماء","pwindex")+'<div id="pwl" style="margin-top:10px"></div>');
+ panel("تغيير كلمة المرور",'<p style="color:#6a6787">اختر طالبًا أو معلّمًا، ثم غيّر كلمة المرور داخل التطبيق. البحث يشمل كل مقرراتك.</p>'+pwTabs()+'<input id="pwq" placeholder="الاسم أو رقم الهوية" value="'+esc(pwQuery)+'" '+field+'><p id="pwi" role="status" style="font-size:13px;color:#6a6787"></p><div id="pwl" style="margin-top:10px"></div>');
  $h("#pwq").oninput=e=>{pwQuery=e.target.value;drawPeople()};
- indexNote(data);drawPeople();if(!data)refreshIndex()}
-function indexNote(data){const e=$h("#pwi");if(e&&data)e.textContent=data.list.length+" اسم · "+new Date(data.at).toLocaleDateString("ar-EG")+(data.failed?" · "+data.failed+" مقرر لم يُقرأ":"")+(data.full?"":" · البحث برقم الهوية قد لا يعمل")}
-async function refreshIndex(){
- const c=read(mine("cache"),null),say=t=>{const e=$h("#pwi");if(e)e.textContent=t};if(!c)return;
- const data=await buildIndex(c.courses,say);
- if(!data)return;if(!data.list.length)return say("ما قدرت أقرأ أي أسماء. تأكد من الاتصال والصلاحيات.");
- if($h("#pwq")){people=data.list;indexNote(data);drawPeople()}}
+ indexNote(data);drawPeople()}
+function indexNote(data){const e=$h("#pwi");if(e&&!data)e.textContent="ما في أسماء محفوظة. اعمل «مزامنة» من الصفحة الرئيسية.";if(e&&data)e.textContent=data.list.length+" اسم · "+new Date(data.at).toLocaleDateString("ar-EG")+(data.failed?" · "+data.failed+" مقرر لم يُقرأ":"")+(data.full?"":" · البحث برقم الهوية قد لا يعمل")}
 function drawPeople(){
  const el=$h("#pwl");if(!el)return;const q=norm(pwQuery);
  $h("#pwq").setAttribute("aria-label","ابحث بالاسم أو برقم الهوية");
@@ -285,7 +300,7 @@ async function publish(){
 function featureClick(g,u){
  if(g==="sync")sync();else if(g==="settings")showSettings();
  else if(g==="passwords")showPasswords();else if(g==="pwrole"){pwRole=u;showPasswords()}else if(g==="supportopen"){location.href=root+"/enrol/emis/password_support.php"}else if(g==="pwpick")showPerson(u);
- else if(g==="pwback")showPasswords();else if(g==="pwindex")refreshIndex()
+ else if(g==="pwback")showPasswords();else if(g==="pwindex")sync()
  else if(g==="pwsave")pwAction(u,false);else if(g==="pwdefault")pwAction(u,true);
  else if(g==="prep")showPrep();else if(g==="obsave")saveDraft();else if(g==="publish")publish();
  else if(g==="obdel"){if(confirm("حذف من صندوق النشر؟")){const v=outbox();v.splice(+u,1);saveOutbox(v);showPrep()}}
@@ -296,10 +311,10 @@ function featureClick(g,u){
  else if(g==="retry")location.href=root+"/";
  else return false;return true}
 if(window.TT_OFFLINE){nav.style.display="none";home.style.bottom="0";showPrep()}else{
-mark("site");fetchName();
+mark("site");fetchName().then(n=>{const el=$h("#ttfull");if(n&&el)el.textContent=n});
 $("ttx").textContent="رجوع";$("ttx").onclick=()=>{box.style.display="none";showHome()};
 if(/\/my\/?(index\.php)?$/.test(location.pathname)||location.href.replace(/\/(index\.php)?$/,"")===root)showHome();
-if(read("auto",false))publish()}$("ttr").onclick=load;$("ttf").onchange=$("ttt").onchange=render;
+if(read("auto",false))publish()}$("ttr").onclick=()=>sync();$("ttf").onchange=$("ttt").onchange=render;
 $("ttc").onclick=()=>{const cell=v=>{v=String(v??"");if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
  window.TTApp.share([["المعلم","المساق","النشاط","النوع","التاريخ"],...filtered().map(r=>[r.who,r.course,r.name,typeName(r.type),r.time])].map(r=>r.map(cell).join(",")).join("\r\n"))};
 })();
