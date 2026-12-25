@@ -1,4 +1,4 @@
-// v=10
+// v=11
 // ==UserScript==
 // @name         متابعة المعلمين
 // @version      1.0
@@ -87,7 +87,7 @@ function showSettings(){
  +card("المعلم الحالي",'<p id="ttname">'+esc((me&&me.n)||myName||(me&&me.u)||"…")+"</p>")
  +(app.accountList?card("التبديل بين المعلمين",others+"<div>"+action("+ إضافة معلم","switch","")+action("نسيان كل الحسابات","forget")+"</div>"):card("التبديل بين المعلمين","<p>ثبّت آخر نسخة من التطبيق لتفعيل هاي الميزة.</p>"))
  +card("رابط المنصة المحفوظ",'<p dir="ltr" style="word-break:break-all">'+esc((app.site&&app.site())||root)+"</p>"+action("تغيير الرابط","change"))
- +card("التحديث",'<p id="ttup" role="status">نسخة الشاشات: 10</p>'+(app.checkUpdate?action("فحص التحديث","update"):""))
+ +card("التحديث",'<p id="ttup" role="status">نسخة الشاشات: 11</p>'+(app.checkUpdate?action("فحص التحديث","update"):""))
  +updateCard()+"</div>";
  home.style.display="block";
  fetchName().then(n=>{const el=home.querySelector("#ttname");if(n&&el)el.textContent=n})}
@@ -183,7 +183,7 @@ async function webService(token,courseid){
  const r=await fetch(root+"/webservice/rest/server.php",{method:"POST",body:q}),j=await r.json();
  if(!Array.isArray(j))throw Error(j.message||"خطأ من المنصة");
  return j.map(u=>{const roles=(u.roles||[]).map(x=>x.shortname).join(" "),nid=(u.customfields||[]).filter(f=>/national|هوية|الهوية/i.test((f.name||"")+" "+(f.shortname||""))).map(f=>f.value);
-  return{id:String(u.id),name:u.fullname,ids:[u.username,u.idnumber,...nid].filter(Boolean).join(" "),role:/student/i.test(roles)?"student":/teacher/i.test(roles)?"teacher":""}})}
+  return{id:String(u.id),name:u.fullname,u:u.username||"",ids:[u.username,u.idnumber,...nid].filter(Boolean).join(" "),role:/student/i.test(roles)?"student":/teacher/i.test(roles)?"teacher":""}})}
 async function webPage(courseid){
  const{d}=await page("/user/index.php?id="+courseid+"&perpage=5000"),out=[];
  d.querySelectorAll("table tbody tr").forEach(tr=>{const a=tr.querySelector('a[href*="/user/view.php"]');if(!a)return;
@@ -196,7 +196,7 @@ async function buildIndex(courses,say,key){
  try{const token=await getToken();
   for(const c of courses){say("قراءة الأسماء: "+(++n)+" من "+courses.length);
    try{let list;try{list=token?await webService(token,c.id):await webPage(c.id)}catch{list=await webPage(c.id)}
-    for(const p of list){if(!p.role)continue;const k=p.id+p.role;if(!all.has(k))all.set(k,Object.assign(p,{course:c.id,courseName:c.name}))}
+    for(const p of list){if(!p.role)continue;const k=p.id+p.role;if(!all.has(k))all.set(k,Object.assign(p,{course:c.id,courseName:c.name,courses:[]}));const cs=all.get(k).courses;if(!cs.includes(c.name))cs.push(c.name)}
    }catch{failed++}}
   const data={at:Date.now(),list:[...all.values()],failed,full:!!token};
   if(data.list.length)write(key,data);return data}
@@ -209,17 +209,21 @@ function showPasswords(){
  const c=read(mine("cache"),null);
  if(!c)return panel("تغيير كلمة المرور","<p>اعمل «مزامنة» من الصفحة الرئيسية أولًا.</p>");
  const data=read(mine("people"),null);people=data?data.list:[];
- panel("تغيير كلمة المرور",'<p style="color:#6a6787">اختر طالبًا أو معلّمًا، ثم غيّر كلمة المرور داخل التطبيق. البحث يشمل كل مقرراتك.</p>'+pwTabs()+'<input id="pwq" placeholder="الاسم أو رقم الهوية" value="'+esc(pwQuery)+'" '+field+'><p id="pwi" role="status" style="font-size:13px;color:#6a6787"></p><div id="pwl" style="margin-top:10px"></div>');
+ panel("تغيير كلمة المرور",'<p style="color:#6a6787">اختر طالبًا أو معلّمًا، ثم غيّر كلمة المرور داخل التطبيق. البحث يشمل كل مقرراتك.</p>'+pwTabs()+'<input id="pwq" placeholder="'+(pwRole==="teacher"?"ابحث باسم المعلم":"الاسم أو رقم الهوية")+'" value="'+esc(pwQuery)+'" '+field+'><p id="pwi" role="status" style="font-size:13px;color:#6a6787"></p><div id="pwl" style="margin-top:10px"></div>');
  $h("#pwq").oninput=e=>{pwQuery=e.target.value;drawPeople()};
  indexNote(data);drawPeople()}
 function indexNote(data){const e=$h("#pwi");if(e&&!data)e.textContent="ما في أسماء محفوظة. اعمل «مزامنة» من الصفحة الرئيسية.";if(e&&data)e.textContent=data.list.length+" اسم · "+new Date(data.at).toLocaleDateString("ar-EG")+(data.failed?" · "+data.failed+" مقرر لم يُقرأ":"")+(data.full?"":" · البحث برقم الهوية قد لا يعمل")}
 function drawPeople(){
  const el=$h("#pwl");if(!el)return;const q=norm(pwQuery);
- $h("#pwq").setAttribute("aria-label","ابحث بالاسم أو برقم الهوية");
- if(q.length<2){el.innerHTML="<p>اكتب حرفين على الأقل من الاسم، أو أرقامًا من الهوية.</p>";return}
+ $h("#pwq").setAttribute("aria-label",pwRole==="teacher"?"ابحث باسم المعلم":"ابحث بالاسم أو برقم الهوية");
+ const teacher=pwRole==="teacher";
+ if(!teacher&&q.length<2){el.innerHTML="<p>اكتب حرفين على الأقل من الاسم، أو أرقامًا من الهوية.</p>";return}
  const words=q.split(" "),digits=/^\d+$/.test(q);
- const list=people.filter(p=>p.role===pwRole&&(digits?p.ids.includes(q):words.every(w=>norm(p.name).includes(w))));
- el.innerHTML=list.slice(0,60).map(p=>'<button data-go="pwpick" data-user="'+p.id+'" style="display:block;width:100%;text-align:right;background:#fff;color:#221f3a;border:1px solid #e1def0;border-radius:12px;padding:12px;margin-bottom:8px">'+esc(p.name)+'<br><small style="color:#6a6787">'+esc(p.courseName)+"</small></button>").join("")||"<p>لا توجد نتائج.</p>"}
+ let list=people.filter(p=>p.role===pwRole&&(!q||(digits?p.ids.includes(q):words.every(w=>norm(p.name).includes(w)))));
+ if(teacher)list.sort((a,b)=>a.name.localeCompare(b.name,"ar"));
+ const old=teacher&&list.some(p=>!p.courses)?'<p style="color:#a3303a">اعمل «مزامنة» مرة وحدة عشان يظهر اسم المستخدم وكل المقررات.</p>':"";
+ const info=p=>teacher?[p.u?"اسم المستخدم: "+p.u:"",(p.courses||[p.courseName]).join("، ")].filter(Boolean).join(" • "):p.courseName;
+ el.innerHTML=old+(teacher&&list.length?'<p style="font-size:13px;color:#6a6787">عدد المعلمين: '+list.length+"</p>":"")+((teacher?list:list.slice(0,60)).map(p=>'<button data-go="pwpick" data-user="'+p.id+'" style="display:block;width:100%;text-align:right;background:#fff;color:#221f3a;border:1px solid #e1def0;border-radius:12px;padding:12px;margin-bottom:8px">'+esc(p.name)+'<br><small style="color:#6a6787">'+esc(info(p))+"</small></button>").join("")||"<p>لا توجد نتائج.</p>")}
 const popup=document.createElement("div");popup.dir="rtl";
 popup.style.cssText="position:fixed;inset:0;z-index:100001;background:rgba(20,18,50,.55);display:none;overflow:auto;padding:24px 14px;box-sizing:border-box";
 document.body.append(popup);
@@ -236,7 +240,7 @@ const rules=[["٧ خانات على الأقل",p=>p.length>=7],["حرف إنج�
 const passBox=(id,label)=>'<label for="'+id+'" style="display:block;margin-top:10px;font-weight:bold">'+label+'</label><div style="display:flex;gap:6px;align-items:center"><input id="'+id+'" type="password" dir="ltr" autocomplete="new-password" '+field+'><button type="button" data-eye="'+id+'" aria-label="إظهار كلمة المرور" style="padding:11px 14px;margin-bottom:6px;border:1px solid #cfcbe4;border-radius:10px;background:#f1f0fa">👁</button></div>';
 function showPerson(uid){
  const p=people.find(x=>x.id===uid&&x.role===pwRole);if(!p)return;pwCourse=p.course;
- sheet('<h3 style="margin:0">تغيير كلمة المرور</h3><p style="margin:8px 0 0">المستخدم: <b>'+esc(p.name)+'</b></p><small style="color:#6a6787">'+esc(p.courseName)+"</small>"+(p.role==="student"?btn("↺ إرجاع إلى الكلمة الافتراضية","ttdef",true):"")+passBox("pw1","كلمة المرور الجديدة")+passBox("pw2","تأكيد كلمة المرور")+'<div id="ttrules"></div><p id="pwm" role="status" style="font-weight:bold;white-space:pre-line"></p>'+btn("✓ تغيير كلمة المرور داخل التطبيق","ttgo")+btn("فتح الصفحة في موقع مودل","ttsite",true)+btn("إلغاء","ttclose",true));
+ sheet('<h3 style="margin:0">تغيير كلمة المرور</h3><p style="margin:8px 0 0">المستخدم: <b>'+esc(p.name)+'</b></p><small style="color:#6a6787">'+esc(p.role==="teacher"&&p.courses?p.courses.join("، "):p.courseName)+"</small>"+(p.role==="student"?btn("↺ إرجاع إلى الكلمة الافتراضية","ttdef",true):"")+passBox("pw1","كلمة المرور الجديدة")+passBox("pw2","تأكيد كلمة المرور")+'<div id="ttrules"></div><p id="pwm" role="status" style="font-weight:bold;white-space:pre-line"></p>'+btn("✓ تغيير كلمة المرور داخل التطبيق","ttgo")+btn("فتح الصفحة في موقع مودل","ttsite",true)+btn("إلغاء","ttclose",true));
  const q=id=>popup.querySelector("#"+id);
  const paint=()=>{q("ttrules").innerHTML=rules.map(([label,ok])=>{const good=ok(q("pw1").value);return'<span style="display:inline-block;margin:3px;padding:5px 10px;border-radius:14px;font-size:13px;'+(good?"background:#e3f5ea;color:#0f7b55":"background:#fdeceb;color:#a3303a")+'">'+(good?"✓ ":"● ")+label+"</span>"}).join("")};
  paint();q("pw1").oninput=paint;
@@ -289,10 +293,34 @@ function showPrep(draft){
   card("تُنشر بحساب: "+esc(m.n||m.u),window.TT_OFFLINE?"<p>لا يوجد اتصال الآن. جهّز واحفظ، وانشر لما يرجع.</p>"+action("إعادة الاتصال","retry"):"")
   +card("صندوق النشر ("+waiting+" بالانتظار)",items.map((i,x)=>'<div style="border-top:1px solid #eee;margin-top:8px;padding-top:6px">'+esc(kinds[i.kind])+" — "+esc(i.name)+i.targets.map(t=>"<br><small>"+stateText[t.state]+" · "+esc(t.name)+(t.error?" — "+esc(t.error):"")+"</small>").join("")+"<br>"+action("حذف","obdel",String(x))+"</div>").join("")+(window.TT_OFFLINE?"":"<div>"+action("⬆ نشر الآن","publish")+'</div><label style="display:block;margin-top:8px"><input type="checkbox" id="auto"'+(read("auto",false)?" checked":"")+'> انشر تلقائيًا لما أفتح التطبيق</label>')+'<p id="obm" role="status"></p>')
   +(templates.length?card("النماذج",templates.map((t,x)=>"<div>"+esc(t.name)+" "+action("استخدام","tpluse",String(x))+action("حذف","tpldel",String(x))+"</div>").join("")):"")
-  +card("تجهيز نشاط جديد",'<label>النوع<select id="kind" '+field+">"+Object.entries(kinds).map(([k,v])=>'<option value="'+k+'"'+(k===d.kind?" selected":"")+">"+v+"</option>").join("")+'</select></label><p style="font-size:13px;color:#6a6787">الملف والاختبار لسا قيد العمل.</p><input id="cq" placeholder="ابحث بالمادة أو الصف" '+field+'><div id="cl" style="max-height:220px;overflow:auto;border:1px solid #e1def0;border-radius:10px;padding:8px;margin-bottom:10px">'+c.courses.map(x=>'<label style="display:block;margin-bottom:8px"><input type="checkbox" value="'+x.id+'"'+(d.courses.includes(x.id)?" checked":"")+"> "+esc(x.name)+"</label>").join("")+'</div><label>الأسبوع (القسم)<select id="sec" '+field+'><option value="">— اختر —</option>'+weeks+'</select></label><input id="nm" placeholder="الاسم، مثل: ورقة عمل الأسبوع الثالث" value="'+esc(d.name)+'" '+field+'><input id="link" type="url" dir="ltr" placeholder="https://… (لنوع الرابط)" value="'+esc(d.link||"")+'" '+field+'><div>'+action("<b>B</b>","fmt","bold")+action("<i>I</i>","fmt","italic")+action("<u>U</u>","fmt","underline")+action("• قائمة","fmt","insertUnorderedList")+action("🔗","fmt","createLink")+'</div><div id="ed" contenteditable="true" aria-label="الوصف" style="min-height:120px;border:1px solid #cfcbe4;border-radius:10px;padding:10px;margin:8px 0"></div><label style="display:block"><input type="checkbox" id="showd"'+(d.showdesc?" checked":"")+'> اعرض الوصف في صفحة المقرر</label><label style="display:block"><input type="checkbox" id="hid"'+(d.hidden?" checked":"")+'> مخفي عن الطلاب حتى أُظهره</label><label style="display:block;margin-top:8px">متاح من تاريخ (اختياري)<input type="date" id="fromd" value="'+esc(d.from||"")+'" '+field+'></label>'+action("✓ حفظ في صندوق النشر","obsave")+action("⭳ حفظ نموذجًا","tplsave")+(others.length?'<div style="margin-top:8px">نسخ إلى: '+others.map(a=>action(esc(a.n||a.u),"copyto",a.u)).join("")+"</div>":"")+'<p id="pm" role="status" style="font-weight:bold"></p>'));
+  +card("تجهيز نشاط جديد",'<label>النوع<select id="kind" '+field+">"+Object.entries(kinds).map(([k,v])=>'<option value="'+k+'"'+(k===d.kind?" selected":"")+">"+v+"</option>").join("")+'</select></label><p style="font-size:13px;color:#6a6787">الملف والاختبار لسا قيد العمل.</p><input id="cq" placeholder="ابحث بالمادة أو الصف" '+field+'><div style="margin-bottom:8px">'+action('<span id="csn">تحديد الظاهرة ('+c.courses.length+')</span>',"call")+action("إلغاء التحديد","cnone")+'</div><div id="cl" style="max-height:220px;overflow:auto;border:1px solid #e1def0;border-radius:10px;padding:8px;margin-bottom:10px">'+c.courses.map(x=>'<label style="display:block;margin-bottom:8px"><input type="checkbox" value="'+x.id+'"'+(d.courses.includes(x.id)?" checked":"")+"> "+esc(x.name)+"</label>").join("")+'</div><label>الأسبوع (القسم)<select id="sec" '+field+'><option value="">— اختر —</option>'+weeks+'</select></label><input id="nm" placeholder="الاسم، مثل: ورقة عمل الأسبوع الثالث" value="'+esc(d.name)+'" '+field+'><input id="link" type="url" dir="ltr" placeholder="https://… (لنوع الرابط)" value="'+esc(d.link||"")+'" '+field+'><div>'+action("<b>B</b>","fmt","bold")+action("<i>I</i>","fmt","italic")+action("<u>U</u>","fmt","underline")+action("• قائمة","fmt","insertUnorderedList")+action("🔗","fmt","createLink")+'</div><div id="ed" contenteditable="true" aria-label="الوصف" style="min-height:120px;border:1px solid #cfcbe4;border-radius:10px;padding:10px;margin:8px 0"></div><label style="display:block"><input type="checkbox" id="showd"'+(d.showdesc?" checked":"")+'> اعرض الوصف في صفحة المقرر</label><label style="display:block"><input type="checkbox" id="hid"'+(d.hidden?" checked":"")+'> مخفي عن الطلاب حتى أُظهره</label><label style="display:block;margin-top:8px">متاح من تاريخ (اختياري)<input type="date" id="fromd" value="'+esc(d.from||"")+'" '+field+'></label>'+action("✓ حفظ في صندوق النشر","obsave")+action("⭳ حفظ نموذجًا","tplsave")+(others.length?'<div style="margin-top:8px">نسخ إلى: '+others.map(a=>action(esc(a.n||a.u),"copyto",a.u)).join("")+"</div>":"")+'<p id="pm" role="status" style="font-weight:bold"></p>'));
  const tmp=doc(d.html||"");tmp.querySelectorAll("script,style,iframe,object").forEach(e=>e.remove());tmp.querySelectorAll("*").forEach(e=>[...e.attributes].forEach(a=>{if(/^on/i.test(a.name))e.removeAttribute(a.name)}));$h("#ed").innerHTML=tmp.body.innerHTML;
- $h("#cq").oninput=e=>home.querySelectorAll("#cl label").forEach(l=>l.style.display=l.textContent.includes(e.target.value.trim())?"block":"none");
+ $h("#cq").oninput=e=>{home.querySelectorAll("#cl label").forEach(l=>{l.style.display=norm(l.textContent).includes(norm(e.target.value))?"block":"none"});$h("#csn").textContent="تحديد الظاهرة ("+visibleCourses().length+")"};
  const auto=$h("#auto");if(auto)auto.onchange=()=>write("auto",auto.checked)}
+const visibleCourses=()=>[...home.querySelectorAll("#cl label")].filter(l=>l.style.display!=="none").map(l=>l.querySelector("input"));
+let savingSections=false;
+async function saveSections(){
+ const key=mine("cache"),old=read(key,null);if(!old)throw Error("اعمل «مزامنة» مرة وحدة أولًا.");
+ const list=(await ajax("core_course_get_enrolled_courses_by_timeline_classification",{classification:"all",limit:0,offset:0,sort:"fullname"})).courses;
+ if(!list.length)throw Error("المنصة ما رجّعت مقررات. المحفوظ ما تغيّر.");
+ const out=[];let n=0,failed=0;
+ for(const c of list){const e=popup.querySelector("#sm");if(e)e.textContent="حفظ الأقسام: "+(++n)+" من "+list.length;
+  const before=old.courses.find(x=>x.id===c.id);let sections=before?before.sections:[];
+  try{const st=JSON.parse(await ajax("core_courseformat_get_state",{courseid:c.id}));sections=st.section.map(x=>({n:+(x.number??x.section),t:x.title}))}catch{failed++}
+  out.push({id:c.id,name:c.fullname,category:c.coursecategory||"",url:c.viewurl,sections})}
+ if(failed===list.length)throw Error("ما قدرت أقرأ الأقسام. المحفوظ ما تغيّر.");
+ write(key,Object.assign(read(key,old),{courses:out,secAt:failed?(old.secAt||old.at):Date.now()}));return failed}
+function prepAlert(){
+ const c=read(mine("cache"),null);if(!c)return;
+ sheet('<h3 style="margin:0 0 8px">⚠️ تنبيه قبل البدء</h3><p style="margin:0">أقسام المقررات بتتغيّر من الإدارة أسبوعيًا. احفظها قبل ما تحضّر.</p><p id="slast" style="font-weight:bold">آخر حفظ: '+esc(when(c.secAt||c.at))+'</p><p id="sm" role="status">'+(window.TT_OFFLINE?"لا يوجد اتصال الآن، فبتكمل على آخر حفظ.":"")+"</p>"+(window.TT_OFFLINE?"":btn("💾 حفظ أقسام المقررات الآن","ssave"))+btn("متابعة","sgo",true));
+ popup.querySelector("#sgo").onclick=closePopup;
+ const b=popup.querySelector("#ssave");if(b)b.onclick=async()=>{
+  if(savingSections)return;const m=popup.querySelector("#sm");if(syncing){m.textContent="في مزامنة شغالة، استنى تخلص.";return}
+  savingSections=true;keepAwake(true);
+  try{const failed=await saveSections(),d=$h("#kind")&&draftFromForm();if(d)showPrep(d);
+   const done=popup.querySelector("#sm");if(done){done.textContent=failed?"⚠️ انحفظت، بس "+failed+" مقرر ما انقرأت أقسامه.":"✅ انحفظت أقسام المقررات.";popup.querySelector("#slast").textContent="آخر حفظ: "+when(read(mine("cache"),{}).secAt)}
+  }catch(e){const err=popup.querySelector("#sm");if(err)err.textContent="❌ "+e.message}
+  savingSections=false;keepAwake(false)}}
 function draftFromForm(){return{kind:$h("#kind").value,name:$h("#nm").value.trim(),link:$h("#link").value.trim(),html:$h("#ed").innerHTML,courses:[...home.querySelectorAll("#cl input:checked")].map(i=>+i.value),section:$h("#sec").value,showdesc:$h("#showd").checked,hidden:$h("#hid").checked,from:$h("#fromd").value}}
 function saveDraft(){
  const d=draftFromForm(),say=t=>$h("#pm").textContent=t,c=read(mine("cache"),null);
@@ -329,7 +357,7 @@ function featureClick(g,u){
  else if(g==="passwords")showPasswords();else if(g==="pwrole"){pwRole=u;showPasswords()}else if(g==="supportopen"){location.href=root+"/enrol/emis/password_support.php"}else if(g==="pwpick")showPerson(u);
  else if(g==="pwback")showPasswords();else if(g==="pwindex")sync()
  
- else if(g==="prep")showPrep();else if(g==="obsave")saveDraft();else if(g==="publish")publish();
+ else if(g==="prep"){showPrep();prepAlert()}else if(g==="call")visibleCourses().forEach(i=>i.checked=true);else if(g==="cnone")home.querySelectorAll("#cl input").forEach(i=>i.checked=false);else if(g==="obsave")saveDraft();else if(g==="publish")publish();
  else if(g==="obdel")ask("حذف من صندوق النشر؟").then(ok=>{if(ok){const v=outbox();v.splice(+u,1);saveOutbox(v);showPrep()}});
  else if(g==="tplsave"){const d=draftFromForm();if(!d.name)return $h("#pm").textContent="اكتب الاسم أولًا.";d.courses=[];write("templates",[...read("templates",[]),d]);$h("#pm").textContent="انحفظ النموذج."}
  else if(g==="tpluse")showPrep(read("templates",[])[+u]);
@@ -337,7 +365,7 @@ function featureClick(g,u){
  else if(g==="copyto"){const d=draftFromForm();if(!d.name)return $h("#pm").textContent="اكتب الاسم أولًا.";const k="outbox:"+u,c=read("cache:"+u,null);if(!c)return $h("#pm").textContent="هذا المعلم ما عمل مزامنة بعد.";d.courses=[];const list=read("templates",[]);write("templates",[...list,d]);$h("#pm").textContent="انحفظ كنموذج: بدّل للحساب التاني، واضغط «استخدام» واختر مقرراته."}
  else if(g==="retry")location.href=root+"/";
  else return false;return true}
-if(window.TT_OFFLINE){nav.style.display="none";home.style.bottom="0";showPrep()}else{
+if(window.TT_OFFLINE){nav.style.display="none";home.style.bottom="0";showPrep();prepAlert()}else{
 mark("site");fetchName().then(n=>{const el=$h("#ttfull");if(n&&el)el.textContent=n});
 $("ttx").textContent="رجوع";$("ttx").onclick=()=>{box.style.display="none";showHome()};
 if(/\/my\/?(index\.php)?$/.test(location.pathname)||location.href.replace(/\/(index\.php)?$/,"")===root)showHome();
