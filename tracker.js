@@ -1,4 +1,4 @@
-// v=12
+// v=13
 // ==UserScript==
 // @name         متابعة المعلمين
 // @version      1.0
@@ -87,7 +87,7 @@ function showSettings(){
  +card("المعلم الحالي",'<p id="ttname">'+esc((me&&me.n)||myName||(me&&me.u)||"…")+"</p>")
  +(app.accountList?card("التبديل بين المعلمين",others+"<div>"+action("+ إضافة معلم","switch","")+action("نسيان كل الحسابات","forget")+"</div>"):card("التبديل بين المعلمين","<p>ثبّت آخر نسخة من التطبيق لتفعيل هاي الميزة.</p>"))
  +card("رابط المنصة المحفوظ",'<p dir="ltr" style="word-break:break-all">'+esc((app.site&&app.site())||root)+"</p>"+action("تغيير الرابط","change"))
- +card("التحديث",'<p id="ttup" role="status">نسخة الشاشات: 12</p>'+(app.checkUpdate?action("فحص التحديث","update"):""))
+ +card("التحديث",'<p id="ttup" role="status">نسخة الشاشات: 13</p>'+(app.checkUpdate?action("فحص التحديث","update"):""))
  +updateCard()+"</div>";
  home.style.display="block";
  fetchName().then(n=>{const el=home.querySelector("#ttname");if(n&&el)el.textContent=n})}
@@ -154,8 +154,9 @@ async function sync(){
   const out=[],logs=[],names=new Set(),bad=[];let n=0,readLogs=0;
   for(const c of list){say("المقررات والنشاط: "+(++n)+" من "+list.length);
    const before=old&&old.courses.find(x=>x.id===c.id);let sections=before?before.sections:[];
-   try{const st=JSON.parse(await ajax("core_courseformat_get_state",{courseid:c.id}));sections=st.section.map(x=>({n:+(x.number??x.section),t:x.title}))}catch{}
-   out.push({id:c.id,name:c.fullname,category:c.coursecategory||"",url:c.viewurl,sections});
+   let forums=before&&before.forums||[];
+   try{const st=JSON.parse(await ajax("core_courseformat_get_state",{courseid:c.id}));sections=st.section.map(x=>({n:+(x.number??x.section),t:x.title}));forums=stateForums(st)}catch{}
+   out.push({id:c.id,name:c.fullname,category:c.coursecategory||"",url:c.viewurl,sections,forums});
    try{const found=await courseLog(c.id);found.forEach(r=>{r.course=c.fullname;logs.push(r)});readLogs++;
     try{const d=await ajax("core_course_get_courses_by_field",{field:"id",value:String(c.id)});(d.courses[0].contacts||[]).forEach(p=>names.add(p.fullname))}catch{}
    }catch(e){bad.push(c.fullname+": "+e.message)}}
@@ -278,7 +279,110 @@ async function pwAction(p,useDefault){
  pwBusy=false}
 
 /* ---------- التحضير دون اتصال ---------- */
-const kinds={forum:"💬 منتدى",assign:"📝 واجب",url:"🔗 رابط"};
+const kinds={forum:"💬 منتدى",forumpost:"🗨️ منشور في منتدى",assign:"📝 واجب",url:"🔗 رابط إلكتروني",page:"📄 صفحة",label:"🔤 منطقة نص ووسائط",chat:"💭 محادثة",wiki:"🕸️ ويكي",choice:"🔀 اختيار"};
+const catalog=[["a","forum"],["a","forumpost"],["a","assign"],["a","quiz","✅ اختبار"],["a","choice"],["a","chat"],["a","wiki"],["r","url"],["r","page"],["r","label"],["r","resource","📎 ملف"],["r","folder","📁 مجلد"],["r","book","📖 كتاب"],["a","lesson","🧩 درس"],["a","data","🗃️ قاعدة بيانات"],["a","glossary","🔠 قاموس المصطلحات"],["a","feedback","📣 إفادة"],["a","workshop","👥 ورشة عمل"],["a","h5pactivity","▶️ محتوى تفاعلي"],["a","hvp","🎞️ H5P"],["a","scorm","📦 حزمة سكورم"],["r","imscp","🧱 رزمة محتوى IMS"],["m","plan","🗓️ خطة الأسبوع"],["m","import","📥 استيراد من مقرر"],["m","move","↔️ نقل نشاط أو مورد"],["m","del","🗑️ حذف نشاط أو مورد"]];
+const formKinds=Object.keys(kinds).filter(k=>k!=="forumpost");
+/* ---------- خيارات كل نوع كما تعرضها المنصة ---------- */
+const plain=e=>{if(!e)return"";const c=e.cloneNode(true);c.querySelectorAll("a,input,select,textarea,.form-label-addon,.text-danger,.helptooltip,noscript").forEach(x=>x.remove());return c.textContent.replace(/\s+/g," ").trim()};
+function parseForm(d){
+ const form=d.querySelector('form[action*="modedit.php"]');if(!form)return null;
+ const all=[...form.querySelectorAll("input,select,textarea")].filter(e=>e.name&&!/^(hidden|submit|button|file|reset|password)$/.test(e.getAttribute("type")||""));
+ const dates=new Set(all.map(e=>(e.name.match(/^(.*)\[day\]$/)||[])[1]).filter(Boolean)),done=new Set(),sections=[];
+ const put=(el,field)=>{const fs=el.closest("fieldset.collapsible")||el.closest('fieldset[id$="hdr"],fieldset#id_general');
+  if(fs&&/competenc/i.test(fs.id))return;
+  const title=(fs&&(plain(fs.querySelector("h3,h4"))||plain(fs.querySelector("legend"))))||"خيارات أخرى";
+  let s=sections.find(x=>x.title===title);if(!s)sections.push(s={title,fields:[]});s.fields.push(field)};
+ for(const el of all){const n=el.name;
+  if(/^(name|showdescription|visible|externalurl|availabilityconditionsjson|gradecat|groupingid|firstpagetitle)$|^(introeditor|page|activityeditor|option|limit|optionid)(\[|$)|^(competenc|_|mform_)|\[(text|format|itemid)\]$/.test(n))continue;
+  const g=el.closest("[data-groupname]")||el.closest(".fitem"),col=g&&g.querySelector(".col-form-label"),own=el.id&&form.querySelector('label[for="'+el.id+'"]');
+  const base=(n.match(/^(.*)\[(day|month|year|hour|minute|enabled)\]$/)||[])[1];
+  if(base&&dates.has(base)){if(done.has(base))continue;done.add(base);
+   put(el,{t:"date",n:base,label:plain(col)||plain(g&&g.querySelector("legend"))||base,time:all.some(x=>x.name===base+"[hour]"),opt:all.some(x=>x.name===base+"[enabled]")});continue}
+  if(/^tags(\[\])?$/.test(n)){put(el,{t:"tags",n:"tags",label:plain(col)||"الوسوم"});continue}
+  const suffix=/\[number\]$/.test(n)?" (العدد)":/\[timeunit\]$/.test(n)?" (الوحدة)":/\[enabled\]$/.test(n)?" (تفعيل)":"";
+  const label=(plain(col)||plain(own)||n)+suffix,type=el.getAttribute("type");
+  if(el.tagName==="SELECT"){if(el.multiple||!el.options.length)continue;
+   put(el,{t:"sel",n,label,o:[...el.options].map(o=>[o.value,o.textContent.trim()]),v:(el.querySelector("option[selected]")||el.options[0]).value})}
+  else if(type==="checkbox"){const a=plain(col),b=plain(own);
+   put(el,{t:"chk",n,label:[a,b].filter((x,i,l)=>x&&l.indexOf(x)===i).join(" — ")+suffix||n,val:el.getAttribute("value")||"1",v:el.hasAttribute("checked"),adv:[...form.querySelectorAll('input[type="hidden"]')].some(h=>h.name===n)})}
+  else if(type==="radio"){if(done.has(n))continue;done.add(n);const rs=all.filter(x=>x.name===n);
+   put(el,{t:"sel",n,label:plain(col)||n,o:rs.map(x=>[x.value,plain(x.id&&form.querySelector('label[for="'+x.id+'"]'))||x.value]),v:(rs.find(x=>x.hasAttribute("checked"))||rs[0]).value})}
+  else put(el,{t:"txt",n,label,v:el.tagName==="TEXTAREA"?el.textContent:el.getAttribute("value")||""})}
+ return sections}
+const savedForms=()=>read(mine("forms"),{});
+async function fetchForm(kind){
+ const c=read(mine("cache"),null);let last="ما قدرت أقرأ خيارات النوع.";
+ for(const course of (c?c.courses:[]).slice(0,3)){try{
+  const{d}=await page("/course/modedit.php?add="+kind+"&type=&course="+course.id+"&section=1&return=0&sr=0"),f=parseForm(d);
+  if(f){const all=savedForms();all[kind]=f;write(mine("forms"),all);return f}}catch(e){last=e.message}}
+ throw Error(last)}
+async function saveForms(say){let n=0,failed=0;for(const k of formKinds){say("حفظ خيارات الأنواع: "+(++n)+" من "+formKinds.length);try{await fetchForm(k)}catch{failed++}}return failed}
+function optionHtml(sections,opts){
+ const box4='style="width:100%;box-sizing:border-box;padding:9px;margin:4px 0 10px;border:1px solid #cfcbe4;border-radius:10px;font:inherit;background:#fff;color:#221f3a"';
+ const attr=f=>' data-n="'+esc(f.n)+'" data-t="'+f.t+'"';
+ return sections.map(sec=>'<details style="border-top:1px solid #e1def0;padding:10px 0"><summary style="font-weight:bold;font-size:16px">'+esc(sec.title)+'</summary><div style="padding-top:8px">'+sec.fields.map(f=>{
+  const set=Object.prototype.hasOwnProperty.call(opts,f.n),x=opts[f.n];
+  if(f.t==="sel")return"<label>"+esc(f.label)+"<select"+attr(f)+' data-def="'+esc(f.v)+'" '+box4+">"+f.o.map(([v,l])=>'<option value="'+esc(v)+'"'+(v===(set?x:f.v)?" selected":"")+">"+esc(l)+"</option>").join("")+"</select></label>";
+  if(f.t==="chk")return'<label style="display:block;margin-bottom:10px"><input type="checkbox"'+attr(f)+' data-def="'+(f.v?1:0)+'" data-adv="'+(f.adv?1:0)+'" value="'+esc(f.val)+'"'+((set?x===f.val:f.v)?" checked":"")+"> "+esc(f.label)+"</label>";
+  if(f.t==="date"){const mode=!set?"":x.off?"off":"set";return"<div>"+esc(f.label)+"<div"+attr(f)+'><select class="dm" aria-label="'+esc(f.label)+'" '+box4+'><option value="">الافتراضي من المنصة</option><option value="set"'+(mode==="set"?" selected":"")+">تحديد تاريخ</option>"+(f.opt?'<option value="off"'+(mode==="off"?" selected":"")+">بدون (معطّل)</option>":"")+'</select><input class="dv" type="'+(f.time?"datetime-local":"date")+'" aria-label="'+esc(f.label)+'" value="'+esc(mode==="set"?x.d:"")+'" '+box4+"></div></div>"}
+  return"<label>"+esc(f.label)+"<input"+attr(f)+' data-def="'+esc(f.v||"")+'" value="'+esc(set?x:f.v||"")+'"'+(f.t==="tags"?' placeholder="افصل بينها بفاصلة"':"")+" "+box4+"></label>"}).join("")+"</div></details>").join("")}
+function readOpts(){
+ const out={};home.querySelectorAll("#opts [data-t]").forEach(e=>{const n=e.dataset.n,t=e.dataset.t;
+  if(t==="date"){const m=e.querySelector(".dm").value,v=e.querySelector(".dv").value;if(m==="off")out[n]={off:1};else if(v&&m!=="")out[n]={d:v};else if(v)out[n]={d:v}}
+  else if(t==="chk"){if(e.checked!==(e.dataset.def==="1"))out[n]=e.checked?e.value:e.dataset.adv==="1"?"0":null}
+  else if(e.value!==(e.dataset.def||""))out[n]=e.value});
+ return out}
+function applyOpts(data,opts){
+ for(const[n,v]of Object.entries(opts||{})){
+  if(n==="tags"){data.delete("tags[]");String(v||"").split(/[,،]/).map(x=>x.trim()).filter(Boolean).forEach(x=>data.append("tags[]",x))}
+  else if(v===null)data.delete(n);
+  else if(typeof v==="object"){if(v.off){data.delete(n+"[enabled]");continue}
+   const m=v.d.match(/(\d+)-(\d+)-(\d+)(?:T(\d+):(\d+))?/);if(!m)continue;
+   [["day",m[3]],["month",m[2]],["year",m[1]],["hour",m[4]],["minute",m[5]]].forEach(([k,x])=>{if(x!==undefined)data.set(n+"["+k+"]",String(+x))});data.set(n+"[enabled]","1")}
+  else data.set(n,v)}}
+/* ---------- المنتديات المحفوظة ---------- */
+const textOf=h=>doc(String(h||"")).body.textContent.trim();
+const stateForums=st=>(st.cm||[]).filter(x=>x.module==="forum"||x.plugin==="mod_forum"||/\/mod\/forum\//.test(x.url||"")).map(x=>({id:String(x.id),name:textOf(x.name)}));
+const pickedCourses=()=>{const c=read(mine("cache"),null),ids=[...home.querySelectorAll("#cl input:checked")].map(i=>+i.value);return c?c.courses.filter(x=>ids.includes(x.id)):[]};
+function fillForums(){
+ const sel=$h("#fsel");if(!sel)return;const picked=pickedCourses(),cur=sel.value||sel.dataset.want||"",map=new Map();
+ picked.forEach(c=>(c.forums||[]).forEach(f=>{const k=norm(f.name),e=map.get(k)||{name:f.name,n:0};e.n++;map.set(k,e)}));
+ sel.innerHTML='<option value="">— اختر —</option><option value="+">➕ منتدى جديد</option>'+[...map.values()].map(e=>'<option value="'+esc(e.name)+'">'+esc(e.name)+" ("+e.n+" من "+picked.length+")</option>").join("");
+ sel.value=[...sel.options].some(o=>o.value===cur)?cur:"";
+ $h("#fnote").textContent=!picked.length?"اختر المقررات أولًا، عشان تظهر منتدياتها.":!map.size?"ما في منتديات محفوظة لهذه المقررات. اضغط «حفظ أقسام المقررات» أو اختر «منتدى جديد».":"";
+ $h("#fnewbox").style.display=sel.value==="+"?"block":"none"}
+/* ---------- حقول كل نوع ---------- */
+function renderKind(d){
+ const k=$h("#kind").value,post=k==="forumpost",show=(q,on)=>{const e=$h(q);if(e)e.style.display=on?"":"none"};
+ $h("#kindlabel").textContent=kinds[k];
+ $h("#nm").placeholder=post?"عنوان المنشور":"الاسم، مثل: ورقة عمل الأسبوع الثالث";
+ $h("#edlabel").textContent=post?"نص المنشور":k==="page"?"محتوى الصفحة":k==="label"?"النص":k==="choice"?"السؤال أو الوصف":"الوصف";
+ show("#link",k==="url");show("#fbox",post);show("#chbox",k==="choice");show("#wkbox",k==="wiki");
+ show("#showbox",!post&&k!=="label");show("#visbox",!post);
+ $h("#seclabel").textContent=post?"القسم (بيلزم بس لما ننشئ المنتدى)":"الأسبوع (القسم)";
+ fillForums();drawOpts(d.opts||{})}
+function drawOpts(opts){
+ const k=$h("#kind").value,el=$h("#opts");if(!el)return;
+ const form=k==="forumpost"?($h("#fsel").value==="+"?"forum":""):k;
+ if(!form){el.innerHTML="";el.dataset.k="";return}
+ const have=savedForms()[form];el.dataset.k=form;
+ const draw=f=>{el.innerHTML='<div style="font-weight:bold;margin:10px 0 4px">خيارات '+esc(kinds[form])+" (اختياري)</div>"+optionHtml(f,opts)};
+ if(have)return draw(have);
+ if(window.TT_OFFLINE){el.innerHTML="<p>خيارات هذا النوع مش محفوظة. اضغط «حفظ أقسام المقررات» وإنت متصل.</p>";return}
+ el.innerHTML="<p>جارٍ قراءة الخيارات من المنصة…</p>";
+ fetchForm(form).then(f=>{if(el.isConnected&&el.dataset.k===form)draw(f)}).catch(e=>{if(el.isConnected&&el.dataset.k===form)el.innerHTML="<p>"+esc(e.message)+" رح يُنشر بالإعدادات الافتراضية.</p>"})}
+function chooser(){
+ let tab="",q="";
+ sheet('<h3 style="margin:0 0 8px">أضف نشاطًا أو موردًا</h3><input id="kq" placeholder="بحث" '+field+'><div id="ktabs" style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:8px"></div><div id="kgrid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:52vh;overflow:auto"></div>'+btn("إلغاء","kno",true));
+ const g=popup.querySelector("#kgrid"),t=popup.querySelector("#ktabs"),label=c=>kinds[c[1]]||c[2];
+ const draw=()=>{t.innerHTML=[["","الكل"],["a","النشاطات"],["r","الموارد"],["m","تعديلات"]].map(([v,l])=>'<button data-tab="'+v+'" style="padding:9px 2px;border:1px solid #cfcbe4;border-radius:10px;font-size:13px;'+(v===tab?"background:#3b3486;color:#fff":"background:#fff;color:#221f3a")+'">'+l+"</button>").join("");
+  g.innerHTML=catalog.filter(c=>(!tab||c[0]===tab)&&norm(label(c)).includes(norm(q))).sort((a,b)=>!!kinds[b[1]]-!!kinds[a[1]]).map(c=>'<button data-k="'+c[1]+'"'+(kinds[c[1]]?"":" disabled")+' style="padding:14px 6px;border:1px solid #e1def0;border-radius:12px;background:'+(kinds[c[1]]?"#fff;color:#221f3a":"#f4f3f8;color:#9a97b3")+';font:inherit">'+esc(label(c))+(kinds[c[1]]?"":"<br><small>قريبًا</small>")+"</button>").join("");
+  t.querySelectorAll("button").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;draw()});
+  g.querySelectorAll("button:not([disabled])").forEach(b=>b.onclick=()=>{$h("#kind").value=b.dataset.k;closePopup();renderKind({})})};
+ popup.querySelector("#kq").oninput=e=>{q=e.target.value;draw()};popup.querySelector("#kno").onclick=closePopup;draw()}
+function askMissing(forum,names){return new Promise(done=>{
+ sheet('<p style="margin:0;white-space:pre-line">المنتدى «'+esc(forum)+"» مش موجود في:\n"+esc(names.join("\n"))+"</p>"+btn("➕ أنشئه فيها","mc")+btn("أتخطاها","ms",true)+btn("إلغاء","mx",true));
+ [["mc","create"],["ms","skip"],["mx",""]].forEach(([id,v])=>popup.querySelector("#"+id).onclick=()=>{closePopup();done(v)})})}
 const outbox=()=>read(mine("outbox"),[]),saveOutbox=v=>write(mine("outbox"),v);
 let publishing=false;
 function showPrep(draft){
@@ -300,11 +404,13 @@ function showPrep(draft){
   +box3('<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:18px">تجهيز تعديل جديد</b>'+(templates.length?small("النماذج","tpltoggle"):"")+"</div>"
    +'<div id="tpls" style="display:none;margin-top:8px">'+templates.map((t,x)=>'<div style="border-top:1px solid #eee;padding-top:4px">'+esc(t.name)+" "+action("استخدام","tpluse",String(x))+action("حذف","tpldel",String(x))+"</div>").join("")+"</div>"
    +'<div style="margin-top:12px;font-weight:bold">النوع</div><input type="hidden" id="kind" value="'+esc(d.kind)+'"><div style="display:flex;justify-content:space-between;align-items:center;border:1px solid #cfcbe4;border-radius:12px;padding:12px;margin:4px 0 12px"><span id="kindlabel" style="font-size:17px">'+kinds[d.kind]+"</span>"+small("تغيير","kindpick")+"</div>"
-   +'<div style="font-weight:bold">المقرر (يمكن اختيار أكثر من شعبة)</div><input id="cq" placeholder="ابحث بالمادة أو الصف" '+field+'><div style="margin-bottom:8px">'+action('<span id="csn">تحديد الظاهرة ('+c.courses.length+')</span>',"call")+action("إلغاء التحديد","cnone")+'</div><div id="cl" style="max-height:220px;overflow:auto;border:1px solid #e1def0;border-radius:10px;padding:8px;margin-bottom:10px">'+c.courses.map(x=>'<label style="display:block;margin-bottom:8px"><input type="checkbox" value="'+x.id+'"'+(d.courses.includes(x.id)?" checked":"")+"> "+esc(x.name)+"</label>").join("")+'</div><label>الأسبوع (القسم)<select id="sec" '+field+'><option value="">— اختر —</option>'+weeks+'</select></label><input id="nm" placeholder="الاسم، مثل: ورقة عمل الأسبوع الثالث" value="'+esc(d.name)+'" '+field+'><input id="link" type="url" dir="ltr" placeholder="https://… (لنوع الرابط)" value="'+esc(d.link||"")+'" '+field+'><div>'+action("<b>B</b>","fmt","bold")+action("<i>I</i>","fmt","italic")+action("<u>U</u>","fmt","underline")+action("• قائمة","fmt","insertUnorderedList")+action("🔗","fmt","createLink")+'</div><div id="ed" contenteditable="true" aria-label="الوصف" style="min-height:120px;border:1px solid #cfcbe4;border-radius:10px;padding:10px;margin:8px 0"></div><label style="display:block"><input type="checkbox" id="showd"'+(d.showdesc?" checked":"")+'> اعرض الوصف في صفحة المقرر</label><label style="display:block"><input type="checkbox" id="hid"'+(d.hidden?" checked":"")+'> مخفي عن الطلاب حتى أُظهره</label><label style="display:block;margin-top:8px">متاح من تاريخ (اختياري)<input type="date" id="fromd" value="'+esc(d.from||"")+'" '+field+'></label>'+action("✓ حفظ في صندوق النشر","obsave")+action("⭳ حفظ نموذجًا","tplsave")+(others.length?'<div style="margin-top:8px">نسخ إلى: '+others.map(a=>action(esc(a.n||a.u),"copyto",a.u)).join("")+"</div>":"")+'<p id="pm" role="status" style="font-weight:bold"></p>')
-  +box3('<b>المنشورات</b>'+(items.length?items.map((i,x)=>'<div style="border-top:1px solid #eee;margin-top:8px;padding-top:6px">'+esc(kinds[i.kind])+" — "+esc(i.name)+i.targets.map(t=>"<br><small>"+stateText[t.state]+" · "+esc(t.name)+(t.error?" — "+esc(t.error):"")+"</small>").join("")+"<br>"+action("حذف","obdel",String(x))+"</div>").join(""):'<p style="color:#6a6787">ما في إشي بالقائمة.</p>')));
+   +'<div style="font-weight:bold">المقرر (يمكن اختيار أكثر من شعبة)</div><input id="cq" placeholder="ابحث بالمادة أو الصف" '+field+'><div style="margin-bottom:8px">'+action('<span id="csn">تحديد الظاهرة ('+c.courses.length+')</span>',"call")+action("إلغاء التحديد","cnone")+'</div><div id="cl" style="max-height:220px;overflow:auto;border:1px solid #e1def0;border-radius:10px;padding:8px;margin-bottom:10px">'+c.courses.map(x=>'<label style="display:block;margin-bottom:8px"><input type="checkbox" value="'+x.id+'"'+(d.courses.includes(x.id)?" checked":"")+"> "+esc(x.name)+"</label>").join("")+'</div><label><span id="seclabel">الأسبوع (القسم)</span><select id="sec" '+field+'><option value="">— اختر —</option>'+weeks+'</select></label><div id="fbox">المنتدى<select id="fsel" data-want="'+esc(d.forum||"")+'" '+field+'></select><p id="fnote" style="font-size:13px;color:#6a6787;margin:0 0 8px"></p><div id="fnewbox"><input id="fname" placeholder="اسم المنتدى الجديد" value="'+esc(d.forumName||"")+'" '+field+'></div></div><input id="nm" placeholder="الاسم" value="'+esc(d.name)+'" '+field+'><input id="link" type="url" dir="ltr" placeholder="https://… (لنوع الرابط)" value="'+esc(d.link||"")+'" '+field+'><div id="edlabel" style="font-weight:bold"></div><div>'+action("<b>B</b>","fmt","bold")+action("<i>I</i>","fmt","italic")+action("<u>U</u>","fmt","underline")+action("• قائمة","fmt","insertUnorderedList")+action("🔗","fmt","createLink")+'</div><div id="ed" contenteditable="true" aria-label="الوصف" style="min-height:120px;border:1px solid #cfcbe4;border-radius:10px;padding:10px;margin:8px 0"></div><div id="chbox">خيارات الطلاب (كل سطر خيار)<textarea id="choices" rows="4" '+field+'>'+esc(d.choices||"")+'</textarea></div><div id="wkbox"><input id="wfirst" placeholder="عنوان الصفحة الأولى (إذا تركته: اسم الويكي)" value="'+esc(d.first||"")+'" '+field+'></div><label id="showbox" style="display:block"><input type="checkbox" id="showd"'+(d.showdesc?" checked":"")+'> اعرض الوصف في صفحة المقرر</label><div id="visbox"><label style="display:block"><input type="checkbox" id="hid"'+(d.hidden?" checked":"")+'> مخفي عن الطلاب حتى أُظهره</label><label style="display:block;margin-top:8px">متاح من تاريخ (اختياري)<input type="date" id="fromd" value="'+esc(d.from||"")+'" '+field+'></label><label style="display:block">متاح حتى تاريخ (اختياري)<input type="date" id="untild" value="'+esc(d.until||"")+'" '+field+'></label></div><div id="opts" style="margin-bottom:8px"></div>'+action("✓ حفظ في صندوق النشر","obsave")+action("⭳ حفظ نموذجًا","tplsave")+(others.length?'<div style="margin-top:8px">نسخ إلى: '+others.map(a=>action(esc(a.n||a.u),"copyto",a.u)).join("")+"</div>":"")+'<p id="pm" role="status" style="font-weight:bold"></p>')
+  +box3('<b>المنشورات</b>'+(items.length?items.map((i,x)=>'<div style="border-top:1px solid #eee;margin-top:8px;padding-top:6px">'+esc(kinds[i.kind])+" — "+esc(i.name)+(i.kind==="forumpost"?" (منتدى: "+esc(i.forumName)+")":"")+i.targets.map(t=>"<br><small>"+stateText[t.state]+" · "+esc(t.name)+(t.error?" — "+esc(t.error):"")+"</small>").join("")+"<br>"+action("حذف","obdel",String(x))+"</div>").join(""):'<p style="color:#6a6787">ما في إشي بالقائمة.</p>')));
  const tmp=doc(d.html||"");tmp.querySelectorAll("script,style,iframe,object").forEach(e=>e.remove());tmp.querySelectorAll("*").forEach(e=>[...e.attributes].forEach(a=>{if(/^on/i.test(a.name))e.removeAttribute(a.name)}));$h("#ed").innerHTML=tmp.body.innerHTML;
  $h("#cq").oninput=e=>{home.querySelectorAll("#cl label").forEach(l=>{l.style.display=norm(l.textContent).includes(norm(e.target.value))?"block":"none"});$h("#csn").textContent="تحديد الظاهرة ("+visibleCourses().length+")"};
- const auto=$h("#auto");if(auto)auto.onchange=()=>write("auto",auto.checked)}
+ const auto=$h("#auto");if(auto)auto.onchange=()=>write("auto",auto.checked);
+ $h("#cl").onchange=fillForums;$h("#fsel").onchange=()=>{$h("#fnewbox").style.display=$h("#fsel").value==="+"?"block":"none";drawOpts({})};
+ renderKind(d)}
 const visibleCourses=()=>[...home.querySelectorAll("#cl label")].filter(l=>l.style.display!=="none").map(l=>l.querySelector("input"));
 let savingSections=false;
 async function saveSections(say){
@@ -314,10 +420,11 @@ async function saveSections(say){
  const out=[];let n=0,failed=0;
  for(const c of list){say("حفظ الأقسام: "+(++n)+" من "+list.length);
   const before=old.courses.find(x=>x.id===c.id);let sections=before?before.sections:[];
-  try{const st=JSON.parse(await ajax("core_courseformat_get_state",{courseid:c.id}));sections=st.section.map(x=>({n:+(x.number??x.section),t:x.title}))}catch{failed++}
-  out.push({id:c.id,name:c.fullname,category:c.coursecategory||"",url:c.viewurl,sections})}
+  let forums=before&&before.forums||[];
+  try{const st=JSON.parse(await ajax("core_courseformat_get_state",{courseid:c.id}));sections=st.section.map(x=>({n:+(x.number??x.section),t:x.title}));forums=stateForums(st)}catch{failed++}
+  out.push({id:c.id,name:c.fullname,category:c.coursecategory||"",url:c.viewurl,sections,forums})}
  if(failed===list.length)throw Error("ما قدرت أقرأ الأقسام. المحفوظ ما تغيّر.");
- write(key,Object.assign(read(key,old),{courses:out,secAt:failed?(old.secAt||old.at):Date.now()}));return failed}
+ write(key,Object.assign(read(key,old),{courses:out,secAt:failed?(old.secAt||old.at):Date.now()}));await saveForms(say);return failed}
 function prepAlert(){
  const c=read(mine("cache"),null);if(!c)return;
  sheet('<h3 style="margin:0 0 8px">⚠️ تنبيه قبل البدء</h3><p style="margin:0">أقسام المقررات بتتغيّر من الإدارة أسبوعيًا. احفظها قبل ما تحضّر.</p><p id="slast" style="font-weight:bold">آخر حفظ: '+esc(when(c.secAt||c.at))+'</p><p id="sm" role="status">'+(window.TT_OFFLINE?"لا يوجد اتصال الآن، فبتكمل على آخر حفظ.":"")+"</p>"+(window.TT_OFFLINE?"":btn("💾 حفظ أقسام المقررات الآن","ssave"))+btn("متابعة","sgo",true));
@@ -332,40 +439,88 @@ async function runSections(target){
   const last=popup.querySelector("#slast");if(last)last.textContent="آخر حفظ: "+when(read(mine("cache"),{}).secAt)
  }catch(e){say("❌ "+e.message)}
  savingSections=false;keepAwake(false)}
-function draftFromForm(){return{kind:$h("#kind").value,name:$h("#nm").value.trim(),link:$h("#link").value.trim(),html:$h("#ed").innerHTML,courses:[...home.querySelectorAll("#cl input:checked")].map(i=>+i.value),section:$h("#sec").value,showdesc:$h("#showd").checked,hidden:$h("#hid").checked,from:$h("#fromd").value}}
-function saveDraft(){
- const d=draftFromForm(),say=t=>$h("#pm").textContent=t,c=read(mine("cache"),null);
- if(!d.courses.length||d.section===""||!d.name)return say("اختر المقرر والأسبوع واكتب الاسم.");
+function draftFromForm(){const fs=$h("#fsel").value;return{kind:$h("#kind").value,name:$h("#nm").value.trim(),link:$h("#link").value.trim(),html:$h("#ed").innerHTML,courses:[...home.querySelectorAll("#cl input:checked")].map(i=>+i.value),section:$h("#sec").value,showdesc:$h("#showd").checked,hidden:$h("#hid").checked,from:$h("#fromd").value,until:$h("#untild").value,forum:fs,forumName:$h("#fname").value.trim(),choices:$h("#choices").value,first:$h("#wfirst").value.trim(),opts:readOpts()}}
+async function saveDraft(){
+ const d=draftFromForm(),say=t=>$h("#pm").textContent=t,c=read(mine("cache"),null),post=d.kind==="forumpost";
+ if(!d.courses.length||!d.name)return say(post?"اختر المقررات واكتب عنوان المنشور.":"اختر المقرر والأسبوع واكتب الاسم.");
+ if(!post&&d.section==="")return say("اختر الأسبوع.");
  if(d.kind==="url"&&!/^https?:\/\//i.test(d.link))return say("اكتب رابطًا يبدأ بـ https://");
- d.targets=d.courses.map(id=>({id,name:c.courses.find(x=>x.id===id).name,state:"wait"}));
+ if(d.kind==="choice"&&d.choices.split("\n").filter(x=>x.trim()).length<2)return say("اكتب خيارين على الأقل، كل واحد بسطر.");
+ let targets=d.courses.map(id=>({id,name:c.courses.find(x=>x.id===id).name,state:"wait"}));
+ if(post){
+  if(!textOf(d.html))return say("اكتب نص المنشور.");
+  const fresh=d.forum==="+",forum=fresh?d.forumName:d.forum;if(!forum)return say("اختر المنتدى، أو اكتب اسم المنتدى الجديد.");
+  d.forumName=forum;const missing=[];
+  targets.forEach(t=>{const f=(c.courses.find(x=>x.id===t.id).forums||[]).find(f=>norm(f.name)===norm(forum));if(f)t.cm=f.id;else missing.push(t)});
+  if(missing.length&&!fresh){const answer=await askMissing(forum,missing.map(t=>t.name));if(!answer)return;if(answer==="skip")targets=targets.filter(t=>t.cm)}
+  if(!targets.length)return say("ما ضل ولا مقرر للنشر.");
+  if(targets.some(t=>!t.cm)&&d.section==="")return say("اختر القسم اللي رح ننشئ فيه المنتدى.")}
+ d.targets=targets;
  saveOutbox([...outbox(),d]);showPrep();$h("#obm").textContent="تم الحفظ في صندوق النشر."}
 async function createModule(item,courseid){
  const{d,url}=await page("/course/modedit.php?add="+item.kind+"&type=&course="+courseid+"&section="+item.section+"&return=0&sr=0");
  const form=d.querySelector('form[action*="modedit.php"]');if(!form)throw Error("ما قدرت أفتح نموذج الإضافة (صلاحيات).");
  const data=new URLSearchParams(new FormData(form));
- data.set("name",item.name);data.set("introeditor[text]",item.html);data.set("introeditor[format]","1");
+ applyOpts(data,item.opts);
+ const body=(k,v)=>{data.set(k+"[text]",v);data.set(k+"[format]","1")};
+ data.set("name",item.name);
+ if(item.kind==="page"){body("introeditor","");body("page",item.html)}else body("introeditor",item.html);
+ if(item.kind==="wiki")data.set("firstpagetitle",item.first||item.name);
+ if(item.kind==="choice"){const o=String(item.choices||"").split("\n").map(x=>x.trim()).filter(Boolean),n=Math.max(o.length,+data.get("option_repeats")||5);
+  for(let i=0;i<n;i++){data.set("option["+i+"]",o[i]||"");if(!data.has("limit["+i+"]"))data.set("limit["+i+"]","0");if(!data.has("optionid["+i+"]"))data.set("optionid["+i+"]","0")}data.set("option_repeats",String(n))}
  if(item.showdesc)data.set("showdescription","1");data.set("visible",item.hidden?"0":"1");
  if(item.kind==="url")data.set("externalurl",item.link);
- if(item.from)data.set("availabilityconditionsjson",JSON.stringify({op:"&",c:[{type:"date",d:">=",t:Math.floor(new Date(item.from+"T00:00:00").getTime()/1000)}],showc:[true]}));
+ const day=(v,end)=>Math.floor(new Date(v+(end?"T23:59:59":"T00:00:00")).getTime()/1000),when2=[];
+ if(item.from)when2.push({type:"date",d:">=",t:day(item.from)});if(item.until)when2.push({type:"date",d:"<",t:day(item.until,true)});
+ if(when2.length)data.set("availabilityconditionsjson",JSON.stringify({op:"&",c:when2,showc:when2.map(()=>true)}));
  data.set("submitbutton2","1");
  return{url:new URL(form.getAttribute("action"),url),data}}
 async function courseItems(courseid){
  try{const st=JSON.parse(await ajax("core_courseformat_get_state",{courseid}));return(st.cm||[]).map(x=>({id:String(x.id),name:norm(doc(String(x.name||"")).body.textContent)}))}catch{return null}}
+const errorsIn=d=>[...d.querySelectorAll(".invalid-feedback,.form-control-feedback,.errorbox,.alert-danger")].map(e=>e.textContent.trim()).filter(Boolean)[0];
+// sends the new activity and finds it in the course; "sending" is called just before the request leaves
+async function addActivity(item,courseid,sending){
+ const req=await createModule(item,courseid),before=await courseItems(courseid);sending();
+ const r=await fetch(req.url,{method:"POST",body:req.data}),html=await r.text(),after=await courseItems(courseid),known=new Set((before||[]).map(x=>x.id));
+ const e=errorsIn(doc(html)),made=before&&after&&after.find(x=>!known.has(x.id)&&(item.kind==="label"||x.name===norm(item.name)));
+ // without a readable course list, a return to the course page is the sign of success
+ if(made||(!(before&&after)&&r.ok&&!e&&/\/course\/(view|section)\.php/.test(r.url)))return made?made.id:"";
+ throw Error(e||"ما ظهر النشاط بالمقرر. افحص المقرر قبل ما تعيد.")}
+const discussions=d=>[...d.querySelectorAll('a[href*="discuss.php?d="]')].map(a=>({id:new URL(a.getAttribute("href"),root).searchParams.get("d"),t:norm(a.textContent)}));
+async function addPost(cm,item,sending){
+ const view="/mod/forum/view.php?id="+cm,before=(await page(view)).d;
+ const a=before.querySelector('a[href*="/mod/forum/post.php?forum="]'),hid=before.querySelector('input[name="forum"]');
+ const forum=a?new URL(a.getAttribute("href"),root).searchParams.get("forum"):hid&&hid.value;
+ if(!forum)throw Error("ما قدرت أضيف موضوع بهذا المنتدى (الصلاحيات أو نوع المنتدى).");
+ const{d,url}=await page("/mod/forum/post.php?forum="+forum),form=[...d.querySelectorAll("form")].find(f=>f.querySelector('[name="subject"]'));
+ if(!form)throw Error("ما لقيت نموذج إضافة الموضوع.");
+ const data=new URLSearchParams(new FormData(form));data.set("subject",item.name);data.set("message[text]",item.html);data.set("message[format]","1");
+ const go=form.querySelector('[name="submitbutton"]');data.set("submitbutton",go&&go.value||"1");data.delete("cancel");
+ sending();
+ const r=await fetch(new URL(form.getAttribute("action")||url,url),{method:"POST",body:data}),out=doc(await r.text());
+ const after=(await page(view)).d,old=new Set(discussions(before).map(x=>x.id)),title=norm(item.name);
+ if(discussions(after).some(x=>!old.has(x.id)&&x.t.includes(title))||(!norm(before.body.textContent).includes(title)&&norm(after.body.textContent).includes(title)))return;
+ throw Error(errorsIn(out)||"ما ظهر المنشور بالمنتدى. افحص المنتدى قبل ما تعيد.")}
 async function publish(){
- if(publishing||window.TT_OFFLINE)return;publishing=true;const key=mine("outbox"),say=t=>{const e=$h("#obm");if(e)e.textContent=t};
+ if(publishing||window.TT_OFFLINE)return;publishing=true;const key=mine("outbox"),cacheKey=mine("cache"),say=t=>{const e=$h("#obm");if(e)e.textContent=t};
  const items=read(key,[]);let ok=0,bad=0;
  for(const item of items)for(const t of item.targets){
   if(t.state!=="wait")continue;say("جارٍ نشر «"+item.name+"» في "+t.name);let sent=false;
-  try{const req=await createModule(item,t.id),before=await courseItems(t.id);
-   t.state="check";t.error="انقطع أثناء النشر";write(key,items);sent=true;
-   const r=await fetch(req.url,{method:"POST",body:req.data}),html=await r.text();
-   const after=await courseItems(t.id),known=new Set((before||[]).map(x=>x.id));
-   const added=!!(before&&after&&after.some(x=>!known.has(x.id)&&x.name===norm(item.name)));
-   const e=[...doc(html).querySelectorAll(".invalid-feedback,.form-control-feedback,.errorbox,.alert-danger")].map(e=>e.textContent.trim()).filter(Boolean)[0];
-   // without a readable course list, a return to the course page is the sign of success
-   if(added||(!(before&&after)&&r.ok&&!e&&/\/course\/(view|section)\.php/.test(r.url))){t.state="done";delete t.error;ok++}
-   else{t.error=e||"ما ظهر النشاط بالمقرر. افحص المقرر قبل ما تعيد.";bad++}
-  }catch(e){if(!sent){t.error=e.message}bad++}
+  const sending=()=>{sent=true;t.state="check";t.error="انقطع أثناء النشر";write(key,items)};
+  try{
+   if(item.kind==="forumpost"){
+    if(!t.cm){const now=await courseItems(t.id),c=read(cacheKey,null),known=((c&&c.courses.find(x=>x.id===t.id)||{}).forums||[]).find(f=>norm(f.name)===norm(item.forumName));
+     // never create the forum twice
+     if(known&&now&&now.some(x=>x.id===known.id))t.cm=known.id;
+     else{const made=await addActivity({kind:"forum",name:item.forumName,html:"",section:item.section,opts:item.opts},t.id,sending);
+      if(!made)throw Error("انعمل المنتدى بس ما قدرت أحدده. افحص المقرر.");
+      t.cm=made;sent=false;t.state="wait";delete t.error;
+      const course=c&&c.courses.find(x=>x.id===t.id);if(course){course.forums=[...(course.forums||[]),{id:made,name:item.forumName}];write(cacheKey,c)}}
+     write(key,items)}
+    await addPost(t.cm,item,sending)}
+   else await addActivity(item,t.id,sending);
+   t.state="done";delete t.error;ok++
+  }catch(e){t.error=e.message;if(!sent)t.state="wait";bad++}
   write(key,items)}
  publishing=false;
  if($h("#obm")){showPrep(draftFromForm());say("انتهى: نُشر "+ok+(bad?"، وتعذّر "+bad:"")+".")}}
@@ -374,10 +529,10 @@ function featureClick(g,u){
  else if(g==="passwords")showPasswords();else if(g==="pwrole"){pwRole=u;showPasswords()}else if(g==="supportopen"){location.href=root+"/enrol/emis/password_support.php"}else if(g==="pwpick")showPerson(u);
  else if(g==="pwback")showPasswords();else if(g==="pwindex")sync()
  
- else if(g==="prep"){showPrep();prepAlert()}else if(g==="call")visibleCourses().forEach(i=>i.checked=true);else if(g==="cnone")home.querySelectorAll("#cl input").forEach(i=>i.checked=false);else if(g==="obsave")saveDraft();else if(g==="wsave")runSections(()=>$h("#wm"));
+ else if(g==="prep"){showPrep();prepAlert()}else if(g==="call"){visibleCourses().forEach(i=>i.checked=true);fillForums()}else if(g==="cnone"){home.querySelectorAll("#cl input").forEach(i=>i.checked=false);fillForums()}else if(g==="obsave")saveDraft();else if(g==="wsave")runSections(()=>$h("#wm"));
  else if(g==="tpltoggle"){const e=$h("#tpls");e.style.display=e.style.display==="none"?"block":"none"}
  else if(g==="obinfo"){sheet('<p style="margin:0">🟠 <b>بانتظار النشر:</b> محفوظ على الجوال.<br>🟢 <b>نُشر:</b> تأكد البرنامج إنه انضاف للمقرر.<br>🔴 <b>تأكد يدويًا:</b> افحص المقرر قبل ما تعيد، عشان ما يتكرر.</p>'+btn("تمام","sok",true));popup.querySelector("#sok").onclick=closePopup}
- else if(g==="kindpick"){sheet('<h3 style="margin:0">النوع</h3>'+Object.entries(kinds).map(([k,v])=>btn(v,"k_"+k,true)).join("")+'<p style="font-size:13px;color:#6a6787">باقي الأنواع قريبًا.</p>'+btn("إلغاء","kno",true));Object.entries(kinds).forEach(([k,v])=>popup.querySelector("#k_"+k).onclick=()=>{$h("#kind").value=k;$h("#kindlabel").textContent=v;closePopup()});popup.querySelector("#kno").onclick=closePopup}else if(g==="publish")publish();
+ else if(g==="kindpick")chooser();else if(g==="publish")publish();
  else if(g==="obdel")ask("حذف من صندوق النشر؟").then(ok=>{if(ok){const v=outbox();v.splice(+u,1);saveOutbox(v);showPrep()}});
  else if(g==="tplsave"){const d=draftFromForm();if(!d.name)return $h("#pm").textContent="اكتب الاسم أولًا.";d.courses=[];write("templates",[...read("templates",[]),d]);$h("#pm").textContent="انحفظ النموذج."}
  else if(g==="tpluse")showPrep(read("templates",[])[+u]);
