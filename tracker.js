@@ -1,4 +1,4 @@
-// v=11
+// v=12
 // ==UserScript==
 // @name         متابعة المعلمين
 // @version      1.0
@@ -87,7 +87,7 @@ function showSettings(){
  +card("المعلم الحالي",'<p id="ttname">'+esc((me&&me.n)||myName||(me&&me.u)||"…")+"</p>")
  +(app.accountList?card("التبديل بين المعلمين",others+"<div>"+action("+ إضافة معلم","switch","")+action("نسيان كل الحسابات","forget")+"</div>"):card("التبديل بين المعلمين","<p>ثبّت آخر نسخة من التطبيق لتفعيل هاي الميزة.</p>"))
  +card("رابط المنصة المحفوظ",'<p dir="ltr" style="word-break:break-all">'+esc((app.site&&app.site())||root)+"</p>"+action("تغيير الرابط","change"))
- +card("التحديث",'<p id="ttup" role="status">نسخة الشاشات: 11</p>'+(app.checkUpdate?action("فحص التحديث","update"):""))
+ +card("التحديث",'<p id="ttup" role="status">نسخة الشاشات: 12</p>'+(app.checkUpdate?action("فحص التحديث","update"):""))
  +updateCard()+"</div>";
  home.style.display="block";
  fetchName().then(n=>{const el=home.querySelector("#ttname");if(n&&el)el.textContent=n})}
@@ -289,22 +289,30 @@ function showPrep(draft){
  const weeks=Array.from({length:maxW+1},(_,n)=>{const s=c.courses.flatMap(x=>x.sections).find(s=>s.n===n);return'<option value="'+n+'"'+(d.section!==""&&+d.section===n?" selected":"")+">"+esc(s?s.t:"القسم "+n)+"</option>"}).join("");
  const stateText={wait:"🟠 بانتظار النشر",done:"🟢 نُشر",check:"🔴 تأكد يدويًا"};
  const templates=read("templates",[]),others=accounts.filter(a=>!a.active);
+ const box3=(inner,extra)=>'<div style="background:#fff;border:1px solid #e1def0;border-radius:16px;padding:14px;margin-bottom:12px;'+(extra||"")+'">'+inner+"</div>";
+ const dot=col=>'<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:'+col+';margin-left:5px"></span>';
+ const small=(label,go)=>'<button data-go="'+go+'" style="padding:8px 12px;border:1px solid #cfcbe4;border-radius:10px;background:#f1f0fa;color:#221f3a;font:inherit">'+label+"</button>";
  panel("التحضير دون اتصال",
-  card("تُنشر بحساب: "+esc(m.n||m.u),window.TT_OFFLINE?"<p>لا يوجد اتصال الآن. جهّز واحفظ، وانشر لما يرجع.</p>"+action("إعادة الاتصال","retry"):"")
-  +card("صندوق النشر ("+waiting+" بالانتظار)",items.map((i,x)=>'<div style="border-top:1px solid #eee;margin-top:8px;padding-top:6px">'+esc(kinds[i.kind])+" — "+esc(i.name)+i.targets.map(t=>"<br><small>"+stateText[t.state]+" · "+esc(t.name)+(t.error?" — "+esc(t.error):"")+"</small>").join("")+"<br>"+action("حذف","obdel",String(x))+"</div>").join("")+(window.TT_OFFLINE?"":"<div>"+action("⬆ نشر الآن","publish")+'</div><label style="display:block;margin-top:8px"><input type="checkbox" id="auto"'+(read("auto",false)?" checked":"")+'> انشر تلقائيًا لما أفتح التطبيق</label>')+'<p id="obm" role="status"></p>')
-  +(templates.length?card("النماذج",templates.map((t,x)=>"<div>"+esc(t.name)+" "+action("استخدام","tpluse",String(x))+action("حذف","tpldel",String(x))+"</div>").join("")):"")
-  +card("تجهيز نشاط جديد",'<label>النوع<select id="kind" '+field+">"+Object.entries(kinds).map(([k,v])=>'<option value="'+k+'"'+(k===d.kind?" selected":"")+">"+v+"</option>").join("")+'</select></label><p style="font-size:13px;color:#6a6787">الملف والاختبار لسا قيد العمل.</p><input id="cq" placeholder="ابحث بالمادة أو الصف" '+field+'><div style="margin-bottom:8px">'+action('<span id="csn">تحديد الظاهرة ('+c.courses.length+')</span>',"call")+action("إلغاء التحديد","cnone")+'</div><div id="cl" style="max-height:220px;overflow:auto;border:1px solid #e1def0;border-radius:10px;padding:8px;margin-bottom:10px">'+c.courses.map(x=>'<label style="display:block;margin-bottom:8px"><input type="checkbox" value="'+x.id+'"'+(d.courses.includes(x.id)?" checked":"")+"> "+esc(x.name)+"</label>").join("")+'</div><label>الأسبوع (القسم)<select id="sec" '+field+'><option value="">— اختر —</option>'+weeks+'</select></label><input id="nm" placeholder="الاسم، مثل: ورقة عمل الأسبوع الثالث" value="'+esc(d.name)+'" '+field+'><input id="link" type="url" dir="ltr" placeholder="https://… (لنوع الرابط)" value="'+esc(d.link||"")+'" '+field+'><div>'+action("<b>B</b>","fmt","bold")+action("<i>I</i>","fmt","italic")+action("<u>U</u>","fmt","underline")+action("• قائمة","fmt","insertUnorderedList")+action("🔗","fmt","createLink")+'</div><div id="ed" contenteditable="true" aria-label="الوصف" style="min-height:120px;border:1px solid #cfcbe4;border-radius:10px;padding:10px;margin:8px 0"></div><label style="display:block"><input type="checkbox" id="showd"'+(d.showdesc?" checked":"")+'> اعرض الوصف في صفحة المقرر</label><label style="display:block"><input type="checkbox" id="hid"'+(d.hidden?" checked":"")+'> مخفي عن الطلاب حتى أُظهره</label><label style="display:block;margin-top:8px">متاح من تاريخ (اختياري)<input type="date" id="fromd" value="'+esc(d.from||"")+'" '+field+'></label>'+action("✓ حفظ في صندوق النشر","obsave")+action("⭳ حفظ نموذجًا","tplsave")+(others.length?'<div style="margin-top:8px">نسخ إلى: '+others.map(a=>action(esc(a.n||a.u),"copyto",a.u)).join("")+"</div>":"")+'<p id="pm" role="status" style="font-weight:bold"></p>'));
+  '<p style="color:#6a6787;margin:0 0 12px">جهّز تعديلاتك والموقع متوقف أو مضغوط، وانشرها لما يرجع.</p>'
+  +box3('<b>تُنشر التعديلات بحساب: '+esc(fullName()||m.n||m.u)+'</b><br><small style="color:#6a6787">'+esc(c.site||"منصة Moodle")+"</small>"+(window.TT_OFFLINE?"<p>لا يوجد اتصال الآن. جهّز واحفظ، وانشر لما يرجع.</p>"+action("إعادة الاتصال","retry"):""))
+  +box3('<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-size:13px">'+dot("#e8a33d")+"بانتظار النشر ("+waiting+") · "+dot("#1c8a64")+"نُشر</span><span>"+small("ℹ️","obinfo")+(window.TT_OFFLINE?"":" "+action("⬆ نشر الآن","publish"))+"</span></div>"+(window.TT_OFFLINE?"":'<label style="display:block;margin-top:8px;font-size:14px"><input type="checkbox" id="auto"'+(read("auto",false)?" checked":"")+"> انشر تلقائيًا لما أفتح التطبيق</label>")+'<p id="obm" role="status" style="margin:6px 0 0;font-weight:bold"></p>')
+  +box3('<b style="color:#8a5200">⚠️ يجب عليك حفظ أقسام المقررات قبل البدء بأي نشاط</b><p style="margin:6px 0;color:#8a5200">ليظهر كل ما أُضيف مؤخرًا. آخر حفظ: <span id="wlast">'+esc(ago(c.secAt||c.at))+'</span>.</p>'+(window.TT_OFFLINE?"":action("🔄 حفظ أقسام المقررات الآن","wsave"))+'<p id="wm" role="status" style="margin:6px 0 0"></p>',"background:#fff3e2;border-color:#f3dcb8")
+  +box3('<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:18px">تجهيز تعديل جديد</b>'+(templates.length?small("النماذج","tpltoggle"):"")+"</div>"
+   +'<div id="tpls" style="display:none;margin-top:8px">'+templates.map((t,x)=>'<div style="border-top:1px solid #eee;padding-top:4px">'+esc(t.name)+" "+action("استخدام","tpluse",String(x))+action("حذف","tpldel",String(x))+"</div>").join("")+"</div>"
+   +'<div style="margin-top:12px;font-weight:bold">النوع</div><input type="hidden" id="kind" value="'+esc(d.kind)+'"><div style="display:flex;justify-content:space-between;align-items:center;border:1px solid #cfcbe4;border-radius:12px;padding:12px;margin:4px 0 12px"><span id="kindlabel" style="font-size:17px">'+kinds[d.kind]+"</span>"+small("تغيير","kindpick")+"</div>"
+   +'<div style="font-weight:bold">المقرر (يمكن اختيار أكثر من شعبة)</div><input id="cq" placeholder="ابحث بالمادة أو الصف" '+field+'><div style="margin-bottom:8px">'+action('<span id="csn">تحديد الظاهرة ('+c.courses.length+')</span>',"call")+action("إلغاء التحديد","cnone")+'</div><div id="cl" style="max-height:220px;overflow:auto;border:1px solid #e1def0;border-radius:10px;padding:8px;margin-bottom:10px">'+c.courses.map(x=>'<label style="display:block;margin-bottom:8px"><input type="checkbox" value="'+x.id+'"'+(d.courses.includes(x.id)?" checked":"")+"> "+esc(x.name)+"</label>").join("")+'</div><label>الأسبوع (القسم)<select id="sec" '+field+'><option value="">— اختر —</option>'+weeks+'</select></label><input id="nm" placeholder="الاسم، مثل: ورقة عمل الأسبوع الثالث" value="'+esc(d.name)+'" '+field+'><input id="link" type="url" dir="ltr" placeholder="https://… (لنوع الرابط)" value="'+esc(d.link||"")+'" '+field+'><div>'+action("<b>B</b>","fmt","bold")+action("<i>I</i>","fmt","italic")+action("<u>U</u>","fmt","underline")+action("• قائمة","fmt","insertUnorderedList")+action("🔗","fmt","createLink")+'</div><div id="ed" contenteditable="true" aria-label="الوصف" style="min-height:120px;border:1px solid #cfcbe4;border-radius:10px;padding:10px;margin:8px 0"></div><label style="display:block"><input type="checkbox" id="showd"'+(d.showdesc?" checked":"")+'> اعرض الوصف في صفحة المقرر</label><label style="display:block"><input type="checkbox" id="hid"'+(d.hidden?" checked":"")+'> مخفي عن الطلاب حتى أُظهره</label><label style="display:block;margin-top:8px">متاح من تاريخ (اختياري)<input type="date" id="fromd" value="'+esc(d.from||"")+'" '+field+'></label>'+action("✓ حفظ في صندوق النشر","obsave")+action("⭳ حفظ نموذجًا","tplsave")+(others.length?'<div style="margin-top:8px">نسخ إلى: '+others.map(a=>action(esc(a.n||a.u),"copyto",a.u)).join("")+"</div>":"")+'<p id="pm" role="status" style="font-weight:bold"></p>')
+  +box3('<b>المنشورات</b>'+(items.length?items.map((i,x)=>'<div style="border-top:1px solid #eee;margin-top:8px;padding-top:6px">'+esc(kinds[i.kind])+" — "+esc(i.name)+i.targets.map(t=>"<br><small>"+stateText[t.state]+" · "+esc(t.name)+(t.error?" — "+esc(t.error):"")+"</small>").join("")+"<br>"+action("حذف","obdel",String(x))+"</div>").join(""):'<p style="color:#6a6787">ما في إشي بالقائمة.</p>')));
  const tmp=doc(d.html||"");tmp.querySelectorAll("script,style,iframe,object").forEach(e=>e.remove());tmp.querySelectorAll("*").forEach(e=>[...e.attributes].forEach(a=>{if(/^on/i.test(a.name))e.removeAttribute(a.name)}));$h("#ed").innerHTML=tmp.body.innerHTML;
  $h("#cq").oninput=e=>{home.querySelectorAll("#cl label").forEach(l=>{l.style.display=norm(l.textContent).includes(norm(e.target.value))?"block":"none"});$h("#csn").textContent="تحديد الظاهرة ("+visibleCourses().length+")"};
  const auto=$h("#auto");if(auto)auto.onchange=()=>write("auto",auto.checked)}
 const visibleCourses=()=>[...home.querySelectorAll("#cl label")].filter(l=>l.style.display!=="none").map(l=>l.querySelector("input"));
 let savingSections=false;
-async function saveSections(){
+async function saveSections(say){
  const key=mine("cache"),old=read(key,null);if(!old)throw Error("اعمل «مزامنة» مرة وحدة أولًا.");
  const list=(await ajax("core_course_get_enrolled_courses_by_timeline_classification",{classification:"all",limit:0,offset:0,sort:"fullname"})).courses;
  if(!list.length)throw Error("المنصة ما رجّعت مقررات. المحفوظ ما تغيّر.");
  const out=[];let n=0,failed=0;
- for(const c of list){const e=popup.querySelector("#sm");if(e)e.textContent="حفظ الأقسام: "+(++n)+" من "+list.length;
+ for(const c of list){say("حفظ الأقسام: "+(++n)+" من "+list.length);
   const before=old.courses.find(x=>x.id===c.id);let sections=before?before.sections:[];
   try{const st=JSON.parse(await ajax("core_courseformat_get_state",{courseid:c.id}));sections=st.section.map(x=>({n:+(x.number??x.section),t:x.title}))}catch{failed++}
   out.push({id:c.id,name:c.fullname,category:c.coursecategory||"",url:c.viewurl,sections})}
@@ -314,13 +322,16 @@ function prepAlert(){
  const c=read(mine("cache"),null);if(!c)return;
  sheet('<h3 style="margin:0 0 8px">⚠️ تنبيه قبل البدء</h3><p style="margin:0">أقسام المقررات بتتغيّر من الإدارة أسبوعيًا. احفظها قبل ما تحضّر.</p><p id="slast" style="font-weight:bold">آخر حفظ: '+esc(when(c.secAt||c.at))+'</p><p id="sm" role="status">'+(window.TT_OFFLINE?"لا يوجد اتصال الآن، فبتكمل على آخر حفظ.":"")+"</p>"+(window.TT_OFFLINE?"":btn("💾 حفظ أقسام المقررات الآن","ssave"))+btn("متابعة","sgo",true));
  popup.querySelector("#sgo").onclick=closePopup;
- const b=popup.querySelector("#ssave");if(b)b.onclick=async()=>{
-  if(savingSections)return;const m=popup.querySelector("#sm");if(syncing){m.textContent="في مزامنة شغالة، استنى تخلص.";return}
-  savingSections=true;keepAwake(true);
-  try{const failed=await saveSections(),d=$h("#kind")&&draftFromForm();if(d)showPrep(d);
-   const done=popup.querySelector("#sm");if(done){done.textContent=failed?"⚠️ انحفظت، بس "+failed+" مقرر ما انقرأت أقسامه.":"✅ انحفظت أقسام المقررات.";popup.querySelector("#slast").textContent="آخر حفظ: "+when(read(mine("cache"),{}).secAt)}
-  }catch(e){const err=popup.querySelector("#sm");if(err)err.textContent="❌ "+e.message}
-  savingSections=false;keepAwake(false)}}
+ const b=popup.querySelector("#ssave");if(b)b.onclick=()=>runSections(()=>popup.querySelector("#sm"))}
+async function runSections(target){
+ const say=t=>{const e=target();if(e)e.textContent=t};
+ if(savingSections)return;if(syncing)return say("في مزامنة شغالة، استنى تخلص.");
+ savingSections=true;keepAwake(true);
+ try{const failed=await saveSections(say),d=$h("#kind")&&draftFromForm();if(d)showPrep(d);
+  say(failed?"⚠️ انحفظت، بس "+failed+" مقرر ما انقرأت أقسامه.":"✅ انحفظت أقسام المقررات.");
+  const last=popup.querySelector("#slast");if(last)last.textContent="آخر حفظ: "+when(read(mine("cache"),{}).secAt)
+ }catch(e){say("❌ "+e.message)}
+ savingSections=false;keepAwake(false)}
 function draftFromForm(){return{kind:$h("#kind").value,name:$h("#nm").value.trim(),link:$h("#link").value.trim(),html:$h("#ed").innerHTML,courses:[...home.querySelectorAll("#cl input:checked")].map(i=>+i.value),section:$h("#sec").value,showdesc:$h("#showd").checked,hidden:$h("#hid").checked,from:$h("#fromd").value}}
 function saveDraft(){
  const d=draftFromForm(),say=t=>$h("#pm").textContent=t,c=read(mine("cache"),null);
@@ -338,26 +349,35 @@ async function createModule(item,courseid){
  if(item.from)data.set("availabilityconditionsjson",JSON.stringify({op:"&",c:[{type:"date",d:">=",t:Math.floor(new Date(item.from+"T00:00:00").getTime()/1000)}],showc:[true]}));
  data.set("submitbutton2","1");
  return{url:new URL(form.getAttribute("action"),url),data}}
+async function courseItems(courseid){
+ try{const st=JSON.parse(await ajax("core_courseformat_get_state",{courseid}));return(st.cm||[]).map(x=>({id:String(x.id),name:norm(doc(String(x.name||"")).body.textContent)}))}catch{return null}}
 async function publish(){
  if(publishing||window.TT_OFFLINE)return;publishing=true;const key=mine("outbox"),say=t=>{const e=$h("#obm");if(e)e.textContent=t};
  const items=read(key,[]);let ok=0,bad=0;
  for(const item of items)for(const t of item.targets){
   if(t.state!=="wait")continue;say("جارٍ نشر «"+item.name+"» في "+t.name);let sent=false;
-  try{const req=await createModule(item,t.id);
+  try{const req=await createModule(item,t.id),before=await courseItems(t.id);
    t.state="check";t.error="انقطع أثناء النشر";write(key,items);sent=true;
-   const r=await fetch(req.url,{method:"POST",body:req.data});
-   if(r.ok&&/\/course\/view\.php/.test(r.url)){t.state="done";delete t.error;ok++}
-   else{const e=[...doc(await r.text()).querySelectorAll(".invalid-feedback,.form-control-feedback,.errorbox,.alert-danger")].map(e=>e.textContent.trim()).filter(Boolean)[0];t.error=e||"المنصة ما أكدت النشر. افحص المقرر.";bad++}
+   const r=await fetch(req.url,{method:"POST",body:req.data}),html=await r.text();
+   const after=await courseItems(t.id),known=new Set((before||[]).map(x=>x.id));
+   const added=!!(before&&after&&after.some(x=>!known.has(x.id)&&x.name===norm(item.name)));
+   const e=[...doc(html).querySelectorAll(".invalid-feedback,.form-control-feedback,.errorbox,.alert-danger")].map(e=>e.textContent.trim()).filter(Boolean)[0];
+   // without a readable course list, a return to the course page is the sign of success
+   if(added||(!(before&&after)&&r.ok&&!e&&/\/course\/(view|section)\.php/.test(r.url))){t.state="done";delete t.error;ok++}
+   else{t.error=e||"ما ظهر النشاط بالمقرر. افحص المقرر قبل ما تعيد.";bad++}
   }catch(e){if(!sent){t.error=e.message}bad++}
   write(key,items)}
  publishing=false;
- if($h("#obm")){showPrep();say("انتهى: نُشر "+ok+(bad?"، وتعذّر "+bad:"")+".")}}
+ if($h("#obm")){showPrep(draftFromForm());say("انتهى: نُشر "+ok+(bad?"، وتعذّر "+bad:"")+".")}}
 function featureClick(g,u){
  if(g==="sync")sync();else if(g==="settings")showSettings();
  else if(g==="passwords")showPasswords();else if(g==="pwrole"){pwRole=u;showPasswords()}else if(g==="supportopen"){location.href=root+"/enrol/emis/password_support.php"}else if(g==="pwpick")showPerson(u);
  else if(g==="pwback")showPasswords();else if(g==="pwindex")sync()
  
- else if(g==="prep"){showPrep();prepAlert()}else if(g==="call")visibleCourses().forEach(i=>i.checked=true);else if(g==="cnone")home.querySelectorAll("#cl input").forEach(i=>i.checked=false);else if(g==="obsave")saveDraft();else if(g==="publish")publish();
+ else if(g==="prep"){showPrep();prepAlert()}else if(g==="call")visibleCourses().forEach(i=>i.checked=true);else if(g==="cnone")home.querySelectorAll("#cl input").forEach(i=>i.checked=false);else if(g==="obsave")saveDraft();else if(g==="wsave")runSections(()=>$h("#wm"));
+ else if(g==="tpltoggle"){const e=$h("#tpls");e.style.display=e.style.display==="none"?"block":"none"}
+ else if(g==="obinfo"){sheet('<p style="margin:0">🟠 <b>بانتظار النشر:</b> محفوظ على الجوال.<br>🟢 <b>نُشر:</b> تأكد البرنامج إنه انضاف للمقرر.<br>🔴 <b>تأكد يدويًا:</b> افحص المقرر قبل ما تعيد، عشان ما يتكرر.</p>'+btn("تمام","sok",true));popup.querySelector("#sok").onclick=closePopup}
+ else if(g==="kindpick"){sheet('<h3 style="margin:0">النوع</h3>'+Object.entries(kinds).map(([k,v])=>btn(v,"k_"+k,true)).join("")+'<p style="font-size:13px;color:#6a6787">باقي الأنواع قريبًا.</p>'+btn("إلغاء","kno",true));Object.entries(kinds).forEach(([k,v])=>popup.querySelector("#k_"+k).onclick=()=>{$h("#kind").value=k;$h("#kindlabel").textContent=v;closePopup()});popup.querySelector("#kno").onclick=closePopup}else if(g==="publish")publish();
  else if(g==="obdel")ask("حذف من صندوق النشر؟").then(ok=>{if(ok){const v=outbox();v.splice(+u,1);saveOutbox(v);showPrep()}});
  else if(g==="tplsave"){const d=draftFromForm();if(!d.name)return $h("#pm").textContent="اكتب الاسم أولًا.";d.courses=[];write("templates",[...read("templates",[]),d]);$h("#pm").textContent="انحفظ النموذج."}
  else if(g==="tpluse")showPrep(read("templates",[])[+u]);
