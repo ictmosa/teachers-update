@@ -1,4 +1,4 @@
-// v=7
+// v=8
 // ==UserScript==
 // @name         متابعة المعلمين
 // @version      1.0
@@ -84,7 +84,7 @@ function showSettings(){
  +card("المعلم الحالي",'<p id="ttname">'+esc((me&&me.n)||myName||(me&&me.u)||"…")+"</p>")
  +(app.accountList?card("التبديل بين المعلمين",others+"<div>"+action("+ إضافة معلم","switch","")+action("نسيان كل الحسابات","forget")+"</div>"):card("التبديل بين المعلمين","<p>ثبّت آخر نسخة من التطبيق لتفعيل هاي الميزة.</p>"))
  +card("رابط المنصة المحفوظ",'<p dir="ltr" style="word-break:break-all">'+esc((app.site&&app.site())||root)+"</p>"+action("تغيير الرابط","change"))
- +card("التحديث",'<p id="ttup" role="status">نسخة الشاشات: 7</p>'+(app.checkUpdate?action("فحص التحديث","update"):""))
+ +card("التحديث",'<p id="ttup" role="status">نسخة الشاشات: 8</p>'+(app.checkUpdate?action("فحص التحديث","update"):""))
  +"</div>";
  home.style.display="block";
  fetchName().then(n=>{const el=home.querySelector("#ttname");if(n&&el)el.textContent=n})}
@@ -178,11 +178,15 @@ async function buildIndex(courses,say){
   const data={at:Date.now(),list:[...all.values()],failed,full:!!token};
   if(data.list.length)write(key,data);return data}
  finally{indexing=false}}
+function pwTabs(){return'<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px">'+[["student","الطلاب"],["teacher","المعلمون"],["support","معلم الدعم"]].map(([r,l])=>'<button data-go="pwrole" data-user="'+r+'" style="padding:12px 4px;border:1px solid #cfcbe4;border-radius:12px;font-size:15px;'+(r===pwRole?"background:#3b3486;color:#fff":"background:#fff;color:#221f3a")+'">'+l+"</button>").join("")+"</div>"}
+function showSupport(){
+ panel("تغيير كلمة المرور",pwTabs()+card("معلم الدعم",'<p style="color:#6a6787">صفحة «دعم كلمات المرور» بالمنصة، لمعلّمي دعم مودل. بتفتح بحسابك، وبتظهر حسب صلاحيتك.</p>'+action("فتح صفحة الدعم","supportopen")))}
 function showPasswords(){
+ if(pwRole==="support")return showSupport();
  const c=read(mine("cache"),null);
  if(!c)return panel("تغيير كلمة المرور","<p>اعمل «مزامنة» من الصفحة الرئيسية أولًا.</p>");
  const data=read(mine("people"),null);people=data?data.list:[];
- panel("تغيير كلمة المرور",'<p style="color:#6a6787">اختر طالبًا أو معلّمًا، ثم غيّر كلمة المرور داخل التطبيق. البحث يشمل كل مقرراتك.</p><div>'+action("الطلاب","pwrole","student")+action("المعلمون","pwrole","teacher")+'</div><input id="pwq" placeholder="الاسم أو رقم الهوية" value="'+esc(pwQuery)+'" '+field+'><p id="pwi" role="status" style="font-size:13px;color:#6a6787"></p>'+action("تحديث قائمة الأسماء","pwindex")+'<div id="pwl" style="margin-top:10px"></div>');
+ panel("تغيير كلمة المرور",'<p style="color:#6a6787">اختر طالبًا أو معلّمًا، ثم غيّر كلمة المرور داخل التطبيق. البحث يشمل كل مقرراتك.</p>'+pwTabs()+'<input id="pwq" placeholder="الاسم أو رقم الهوية" value="'+esc(pwQuery)+'" '+field+'><p id="pwi" role="status" style="font-size:13px;color:#6a6787"></p>'+action("تحديث قائمة الأسماء","pwindex")+'<div id="pwl" style="margin-top:10px"></div>');
  $h("#pwq").oninput=e=>{pwQuery=e.target.value;drawPeople()};
  indexNote(data);drawPeople();if(!data)refreshIndex()}
 function indexNote(data){const e=$h("#pwi");if(e&&data)e.textContent=data.list.length+" اسم · "+new Date(data.at).toLocaleDateString("ar-EG")+(data.failed?" · "+data.failed+" مقرر لم يُقرأ":"")+(data.full?"":" · البحث برقم الهوية قد لا يعمل")}
@@ -280,7 +284,7 @@ async function publish(){
  if($h("#obm")){showPrep();say("انتهى: نُشر "+ok+(bad?"، وتعذّر "+bad:"")+".")}}
 function featureClick(g,u){
  if(g==="sync")sync();else if(g==="settings")showSettings();
- else if(g==="passwords")showPasswords();else if(g==="pwrole"){pwRole=u;drawPeople()}else if(g==="pwpick")showPerson(u);
+ else if(g==="passwords")showPasswords();else if(g==="pwrole"){pwRole=u;showPasswords()}else if(g==="supportopen"){location.href=root+"/enrol/emis/password_support.php"}else if(g==="pwpick")showPerson(u);
  else if(g==="pwback")showPasswords();else if(g==="pwindex")refreshIndex()
  else if(g==="pwsave")pwAction(u,false);else if(g==="pwdefault")pwAction(u,true);
  else if(g==="prep")showPrep();else if(g==="obsave")saveDraft();else if(g==="publish")publish();
