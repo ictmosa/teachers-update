@@ -1,4 +1,4 @@
-// v=9
+// v=10
 // ==UserScript==
 // @name         متابعة المعلمين
 // @version      1.0
@@ -55,7 +55,7 @@ const groups=[
 function header(title,back){return'<div style="background:#3b3486;color:#fff;padding:18px 16px;display:flex;justify-content:space-between;align-items:center"><b style="font-size:21px">'+title+"</b>"+(back?'<button data-go="home" style="padding:8px 14px;border:0;border-radius:8px">رجوع</button>':"")+"</div>"}
 function showHome(){
  box.style.display="none";mark("home");
- home.innerHTML=header("متابعة المعلمين")+'<div style="padding:4px 14px 30px">'+"<div style='margin-top:14px'>"+accountCard()+"</div>"+groups.map(([t,color,items])=>'<h3 style="color:'+color+';margin:18px 0 8px">'+t+'</h3><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">'+items.map(([icon,label,go])=>'<button data-go="'+go+'" style="background:#fff;color:#221f3a;border:1px solid #e1def0;border-radius:16px;padding:14px 4px;font-size:14px;min-height:96px"><span style="font-size:28px;display:block;margin-bottom:6px">'+icon+"</span>"+label+"</button>").join("")+"</div>").join("")+"</div>";
+ home.innerHTML=header("متابعة المعلمين")+'<div style="padding:4px 14px 30px">'+"<div style='margin-top:14px'>"+updateCard()+accountCard()+"</div>"+groups.map(([t,color,items])=>'<h3 style="color:'+color+';margin:18px 0 8px">'+t+'</h3><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">'+items.map(([icon,label,go])=>'<button data-go="'+go+'" style="background:#fff;color:#221f3a;border:1px solid #e1def0;border-radius:16px;padding:14px 4px;font-size:14px;min-height:96px"><span style="font-size:28px;display:block;margin-bottom:6px">'+icon+"</span>"+label+"</button>").join("")+"</div>").join("")+"</div>";
  home.style.display="block"}
 async function showList(title,fetchItems){
  home.innerHTML=header(title,true)+'<div style="padding:14px" id="ttl">جارٍ التحميل…</div>';const el=home.querySelector("#ttl");
@@ -87,19 +87,19 @@ function showSettings(){
  +card("المعلم الحالي",'<p id="ttname">'+esc((me&&me.n)||myName||(me&&me.u)||"…")+"</p>")
  +(app.accountList?card("التبديل بين المعلمين",others+"<div>"+action("+ إضافة معلم","switch","")+action("نسيان كل الحسابات","forget")+"</div>"):card("التبديل بين المعلمين","<p>ثبّت آخر نسخة من التطبيق لتفعيل هاي الميزة.</p>"))
  +card("رابط المنصة المحفوظ",'<p dir="ltr" style="word-break:break-all">'+esc((app.site&&app.site())||root)+"</p>"+action("تغيير الرابط","change"))
- +card("التحديث",'<p id="ttup" role="status">نسخة الشاشات: 9</p>'+(app.checkUpdate?action("فحص التحديث","update"):""))
- +"</div>";
+ +card("التحديث",'<p id="ttup" role="status">نسخة الشاشات: 10</p>'+(app.checkUpdate?action("فحص التحديث","update"):""))
+ +updateCard()+"</div>";
  home.style.display="block";
  fetchName().then(n=>{const el=home.querySelector("#ttname");if(n&&el)el.textContent=n})}
 window.__ttUpdate=m=>{const el=home.querySelector("#ttup");if(el)el.textContent=m};
 nav.onclick=e=>{const b=e.target.closest("button");if(!b)return;const t=b.dataset.tab;
  if(t==="home")showHome();else if(t==="settings")showSettings();else{home.style.display="none";box.style.display="none";mark("site")}};
 home.onclick=e=>{const b=e.target.closest("button");if(!b)return;const g=b.dataset.go,u=b.dataset.url;
- if(syncing&&(u||g==="supportopen"||(g&&g.startsWith("/")))&&!confirm("المزامنة شغالة، وإذا فتحت صفحة تانية بتوقف. تكمل؟"))return;
+ if(syncing&&(u||g==="supportopen"||(g&&g.startsWith("/")))){ask("المزامنة شغالة، وإذا فتحت صفحة تانية بتوقف. تكمل؟").then(ok=>{if(ok){syncing=false;home.onclick(e)}});return}
  if(u){if(u.startsWith(root+"/"))location.href=u;return}
  if(g==="home")showHome();else if(g==="report")showReport(false);else if(g==="week")showReport(true);
  else if(g==="courses")showList("مقرراتي",myCourses);else if(featureClick(g,b.dataset.user)){}
- else if(g==="site"){home.style.display="none";mark("site")}else if(g==="change")window.TTApp.changeSite();else if(g==="forget"){if(confirm("حذف كل الحسابات المحفوظة من الجوال؟")){app.forgetLogin();showSettings()}}else if(g==="switch")app.switchAccount(b.dataset.user);else if(g==="remove"){if(confirm("حذف هذا الحساب من الجوال؟")){app.removeAccount(b.dataset.user);showSettings()}}else if(g==="update"){home.querySelector("#ttup").textContent="جارٍ الفحص…";app.checkUpdate()}else location.href=root+g};
+ else if(g==="site"){home.style.display="none";mark("site")}else if(g==="change")window.TTApp.changeSite();else if(g==="forget")ask("حذف كل الحسابات المحفوظة من الجوال؟").then(ok=>{if(ok){app.forgetLogin();showSettings()}});else if(g==="switch")app.switchAccount(b.dataset.user);else if(g==="remove")ask("حذف هذا الحساب من الجوال؟").then(ok=>{if(ok){app.removeAccount(b.dataset.user);showSettings()}});else if(g==="apk"){window.__ttApk("جارٍ التنزيل…");app.installUpdate()}else if(g==="update"){if(app.checkApk)app.checkApk();home.querySelector("#ttup").textContent="جارٍ الفحص…";app.checkUpdate()}else location.href=root+g};
 const $=id=>box.querySelector("#"+id);
 const filtered=()=>rows.filter(r=>(!$("ttf").value||r.day>=$("ttf").value)&&(!$("ttt").value||(r.day&&r.day<=$("ttt").value)));
 function render(){
@@ -138,6 +138,9 @@ const when=t=>new Date(t).toLocaleString("ar-EG",{weekday:"long",day:"numeric",m
 let syncing=false,syncMsg="";
 const fullName=()=>{const c=read(mine("cache"),null),m=meAcc();return(c&&c.name)||m.n||myName||""};
 function syncLine(){const c=read(mine("cache"),null);return syncing?syncMsg:syncMsg||(c?"🕒 آخر مزامنة: "+when(c.at):"لم تتم المزامنة بعد.")}
+function updateCard(){let v=0;try{v=app.newApk?app.newApk():0}catch{}
+ return v?card("⬇️ في تحديث للتطبيق",'<p id="ttapk" style="margin:6px 0">نسخة جديدة جاهزة.</p>'+action("تحديث الآن","apk")):""}
+window.__ttApk=m=>{const e=home.querySelector("#ttapk");if(e){e.textContent=m}else if(home.style.display!=="none"&&home.querySelector("#ttfull"))showHome()};
 function accountCard(){
  const c=read(mine("cache"),null),m=meAcc();
  return card('<span id="ttfull" style="font-size:19px">'+esc(fullName()||m.u)+"</span>",'<p style="color:#6a6787;margin:6px 0">'+esc((c&&c.site)||document.title.split("|").pop().trim()||"منصة Moodle")+'</p><p id="ttsync" role="status" style="margin:6px 0">'+esc(syncLine())+(c?" · "+c.courses.length+" مقرر":"")+"</p>"+action("🔄 مزامنة","sync")+action("👥 تبديل الحساب","settings"))}
@@ -217,9 +220,30 @@ function drawPeople(){
  const words=q.split(" "),digits=/^\d+$/.test(q);
  const list=people.filter(p=>p.role===pwRole&&(digits?p.ids.includes(q):words.every(w=>norm(p.name).includes(w))));
  el.innerHTML=list.slice(0,60).map(p=>'<button data-go="pwpick" data-user="'+p.id+'" style="display:block;width:100%;text-align:right;background:#fff;color:#221f3a;border:1px solid #e1def0;border-radius:12px;padding:12px;margin-bottom:8px">'+esc(p.name)+'<br><small style="color:#6a6787">'+esc(p.courseName)+"</small></button>").join("")||"<p>لا توجد نتائج.</p>"}
+const popup=document.createElement("div");popup.dir="rtl";
+popup.style.cssText="position:fixed;inset:0;z-index:100001;background:rgba(20,18,50,.55);display:none;overflow:auto;padding:24px 14px;box-sizing:border-box";
+document.body.append(popup);
+const sheet=html=>{popup.innerHTML='<div style="background:#fff;color:#221f3a;border-radius:20px;padding:18px;max-width:460px;margin:auto">'+html+"</div>";popup.style.display="block"};
+const closePopup=()=>{popup.style.display="none";popup.innerHTML=""};
+const btn=(label,id,plain)=>'<button id="'+id+'" style="display:block;width:100%;padding:13px;margin-top:8px;border-radius:12px;font-size:15px;'+(plain?"background:#f1f0fa;color:#221f3a;border:1px solid #cfcbe4":"background:#3b3486;color:#fff;border:0")+'">'+label+"</button>";
+// own confirmation window: works even where the system one is not shown
+function ask(text){return new Promise(done=>{
+ const box2=document.createElement("div");box2.dir="rtl";box2.style.cssText="position:fixed;inset:0;z-index:100002;background:rgba(20,18,50,.65);display:flex;align-items:center;justify-content:center;padding:20px";
+ box2.innerHTML='<div style="background:#fff;color:#221f3a;border-radius:18px;padding:18px;width:100%;max-width:380px"><p style="white-space:pre-line;margin:0 0 8px">'+esc(text)+"</p>"+btn("نعم، متأكد","ttyes")+btn("إلغاء","ttno",true)+"</div>";
+ document.body.append(box2);
+ box2.querySelector("#ttyes").onclick=()=>{box2.remove();done(true)};box2.querySelector("#ttno").onclick=()=>{box2.remove();done(false)}})}
+const rules=[["٧ خانات على الأقل",p=>p.length>=7],["حرف إنجليزي كبير",p=>/[A-Z]/.test(p)],["حرف إنجليزي صغير",p=>/[a-z]/.test(p)],["رقم",p=>/\d/.test(p)],["رمز مثل @ أو # أو !",p=>/[^A-Za-z0-9]/.test(p)]];
+const passBox=(id,label)=>'<label for="'+id+'" style="display:block;margin-top:10px;font-weight:bold">'+label+'</label><div style="display:flex;gap:6px;align-items:center"><input id="'+id+'" type="password" dir="ltr" autocomplete="new-password" '+field+'><button type="button" data-eye="'+id+'" aria-label="إظهار كلمة المرور" style="padding:11px 14px;margin-bottom:6px;border:1px solid #cfcbe4;border-radius:10px;background:#f1f0fa">👁</button></div>';
 function showPerson(uid){
  const p=people.find(x=>x.id===uid&&x.role===pwRole);if(!p)return;pwCourse=p.course;
- panel("تغيير كلمة المرور",card(esc(p.name),'<p style="color:#6a6787;font-size:13px">'+esc(p.courseName)+"</p>"+(p.role==="student"?"<div>"+action("↺ إرجاع للكلمة الافتراضية","pwdefault",uid)+"</div>":"")+'<input id="pw1" type="password" placeholder="كلمة المرور الجديدة" autocomplete="new-password" '+field+'><input id="pw2" type="password" placeholder="تأكيد كلمة المرور" autocomplete="new-password" '+field+'><p style="font-size:13px;color:#6a6787">٧ خانات على الأقل، حرف كبير، حرف صغير، رقم، ورمز.</p>'+action("✓ تغيير كلمة المرور","pwsave",uid)+action("رجوع للبحث","pwback"))+'<p id="pwm" role="status" style="font-weight:bold"></p>')}
+ sheet('<h3 style="margin:0">تغيير كلمة المرور</h3><p style="margin:8px 0 0">المستخدم: <b>'+esc(p.name)+'</b></p><small style="color:#6a6787">'+esc(p.courseName)+"</small>"+(p.role==="student"?btn("↺ إرجاع إلى الكلمة الافتراضية","ttdef",true):"")+passBox("pw1","كلمة المرور الجديدة")+passBox("pw2","تأكيد كلمة المرور")+'<div id="ttrules"></div><p id="pwm" role="status" style="font-weight:bold;white-space:pre-line"></p>'+btn("✓ تغيير كلمة المرور داخل التطبيق","ttgo")+btn("فتح الصفحة في موقع مودل","ttsite",true)+btn("إلغاء","ttclose",true));
+ const q=id=>popup.querySelector("#"+id);
+ const paint=()=>{q("ttrules").innerHTML=rules.map(([label,ok])=>{const good=ok(q("pw1").value);return'<span style="display:inline-block;margin:3px;padding:5px 10px;border-radius:14px;font-size:13px;'+(good?"background:#e3f5ea;color:#0f7b55":"background:#fdeceb;color:#a3303a")+'">'+(good?"✓ ":"● ")+label+"</span>"}).join("")};
+ paint();q("pw1").oninput=paint;
+ popup.querySelectorAll("[data-eye]").forEach(b=>b.onclick=()=>{const i=q(b.dataset.eye);i.type=i.type==="password"?"text":"password"});
+ q("ttclose").onclick=closePopup;
+ q("ttsite").onclick=()=>{location.href=root+"/local/studentpassword/change.php?courseid="+pwCourse+"&userid="+uid};
+ q("ttgo").onclick=()=>pwAction(p,false);if(q("ttdef"))q("ttdef").onclick=()=>pwAction(p,true)}
 const strong=p=>p.length>=7&&/[A-Z]/.test(p)&&/[a-z]/.test(p)&&/\d/.test(p)&&/[^A-Za-z0-9]/.test(p);
 async function changePassword(uid,pass){
  const path="/local/studentpassword/change.php?courseid="+pwCourse+"&userid="+uid,{d,url}=await page(path);
@@ -237,14 +261,17 @@ async function defaultPassword(uid){
  const dt=[...d.querySelectorAll("dt")].find(e=>/date of birth|تاريخ الميلاد/i.test(e.textContent)),m=dt&&dt.nextElementSibling&&dt.nextElementSibling.textContent.match(/(19|20)\d{2}/);
  if(!m)throw Error("ما لقيت تاريخ الميلاد بملف الطالب. ما غيّرت إشي.");
  return "St@"+m[0]}
-async function pwAction(uid,useDefault){
- const p=people.find(x=>x.id===uid&&x.role===pwRole),say=t=>{const e=$h("#pwm");if(e)e.textContent=t};
+let pwBusy=false;
+async function pwAction(p,useDefault){
+ if(pwBusy)return;pwBusy=true;
+ const out=popup.querySelector("#pwm"),tell=(t,kind)=>{out.textContent=t;out.style.color=kind==="ok"?"#0f7b55":kind==="bad"?"#a3303a":"#221f3a";if(kind)out.scrollIntoView({block:"nearest"})};
  try{let pass;
-  if(useDefault){say("جارٍ قراءة سنة الميلاد…");pass=await defaultPassword(uid)}
-  else{pass=$h("#pw1").value;if(pass!==$h("#pw2").value)return say("الكلمتان غير متطابقتين.");if(!strong(pass))return say("الكلمة ما بتحقق الشروط.")}
-  if(!confirm("تغيير كلمة مرور: "+p.name+(useDefault?"\nالكلمة الجديدة: "+pass:"")+"\nمتأكد؟"))return say("");
-  say("جارٍ التغيير…");say(await changePassword(uid,pass))
- }catch(e){say(e.message)}}
+  if(useDefault){tell("جارٍ قراءة سنة الميلاد…");pass=await defaultPassword(p.id)}
+  else{pass=popup.querySelector("#pw1").value;if(pass!==popup.querySelector("#pw2").value)throw Error("الكلمتان غير متطابقتين.");if(!strong(pass))throw Error("الكلمة ما بتحقق الشروط.")}
+  if(!await ask("تغيير كلمة مرور: "+p.name+(useDefault?"\nالكلمة الجديدة: "+pass:"")+"\nمتأكد؟"))tell("أُلغيت العملية، ما تغيّر إشي.");
+  else{tell("جارٍ التغيير…");const m=await changePassword(p.id,pass);tell((m.startsWith("تم")?"✅ ":"⚠️ ")+m+(useDefault?"\nالكلمة: "+pass:""),m.startsWith("تم")?"ok":"bad")}
+ }catch(e){tell("❌ فشل: "+e.message,"bad")}
+ pwBusy=false}
 
 /* ---------- التحضير دون اتصال ---------- */
 const kinds={forum:"💬 منتدى",assign:"📝 واجب",url:"🔗 رابط"};
@@ -301,9 +328,9 @@ function featureClick(g,u){
  if(g==="sync")sync();else if(g==="settings")showSettings();
  else if(g==="passwords")showPasswords();else if(g==="pwrole"){pwRole=u;showPasswords()}else if(g==="supportopen"){location.href=root+"/enrol/emis/password_support.php"}else if(g==="pwpick")showPerson(u);
  else if(g==="pwback")showPasswords();else if(g==="pwindex")sync()
- else if(g==="pwsave")pwAction(u,false);else if(g==="pwdefault")pwAction(u,true);
+ 
  else if(g==="prep")showPrep();else if(g==="obsave")saveDraft();else if(g==="publish")publish();
- else if(g==="obdel"){if(confirm("حذف من صندوق النشر؟")){const v=outbox();v.splice(+u,1);saveOutbox(v);showPrep()}}
+ else if(g==="obdel")ask("حذف من صندوق النشر؟").then(ok=>{if(ok){const v=outbox();v.splice(+u,1);saveOutbox(v);showPrep()}});
  else if(g==="tplsave"){const d=draftFromForm();if(!d.name)return $h("#pm").textContent="اكتب الاسم أولًا.";d.courses=[];write("templates",[...read("templates",[]),d]);$h("#pm").textContent="انحفظ النموذج."}
  else if(g==="tpluse")showPrep(read("templates",[])[+u]);
  else if(g==="tpldel"){const v=read("templates",[]);v.splice(+u,1);write("templates",v);showPrep()}
