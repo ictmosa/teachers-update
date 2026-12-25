@@ -1,4 +1,4 @@
-// v=5
+// v=6
 // ==UserScript==
 // @name         متابعة المعلمين
 // @version      1.0
@@ -9,7 +9,7 @@
 // ==/UserScript==
 (function(){
 "use strict";
-const cfg=window.M&&window.M.cfg;if(!cfg||!cfg.sesskey||window.__tt)return;if(document.body.classList.contains("notloggedin")||document.body.id==="page-login-index")return;window.__tt=1;
+const cfg=window.TT_OFFLINE?{wwwroot:((window.TTApp&&window.TTApp.site&&window.TTApp.site())||"").replace(/\/+$/,""),sesskey:""}:window.M&&window.M.cfg;if(!cfg||(!cfg.sesskey&&!window.TT_OFFLINE)||window.__tt)return;if(document.body.classList.contains("notloggedin")||document.body.id==="page-login-index")return;window.__tt=1;
 const root=cfg.wwwroot;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const types={assign:"واجب",quiz:"اختبار",forum:"منتدى",resource:"ملف",url:"رابط",page:"صفحة",folder:"مجلد",lesson:"درس",hvp:"H5P",h5pactivity:"H5P",scorm:"SCORM",label:"نص",book:"كتاب"};
@@ -49,20 +49,19 @@ const home=document.createElement("div");home.dir="rtl";
 home.style.cssText="position:fixed;top:0;left:0;right:0;bottom:64px;z-index:99999;background:#f6f5fb;color:#221f3a;overflow:auto;display:none";
 document.body.append(home,box,nav);
 const groups=[
- ["المتابعة","#0f7b55",[["👩‍🏫","نشاط المعلمين","report"],["🗓️","ملخص الأسبوع","week"],["📚","مقرراتي","courses"],["⏰","المواعيد القادمة","events"]]],
- ["التواصل","#b4531a",[["💬","الرسائل","/message/index.php"],["🔔","الإشعارات","/message/output/popup/notifications.php"],["📅","التقويم","/calendar/view.php?view=month"]]],
- ["الحساب","#3b3486",[["🌐","الموقع الكامل","site"],["🔑","كلمة المرور","/login/change_password.php"]]]];
+ ["التحضير والنشر","#b4531a",[["📤","التحضير دون اتصال","prep"],["💬","الرسائل","/message/index.php"],["🌐","الموقع الكامل","site"]]],
+ ["المتابعة","#0f7b55",[["👩‍🏫","نشاط المعلمين","report"],["🗓️","ملخص الأسبوع","week"],["📚","مقرراتي","courses"]]],
+ ["الحسابات","#3b3486",[["🔑","كلمة المرور","passwords"],["🔔","الإشعارات","/message/output/popup/notifications.php"]]]];
 function header(title,back){return'<div style="background:#3b3486;color:#fff;padding:18px 16px;display:flex;justify-content:space-between;align-items:center"><b style="font-size:21px">'+title+"</b>"+(back?'<button data-go="home" style="padding:8px 14px;border:0;border-radius:8px">رجوع</button>':"")+"</div>"}
 function showHome(){
  box.style.display="none";mark("home");
- home.innerHTML=header("متابعة المعلمين")+'<div style="padding:4px 14px 30px">'+groups.map(([t,color,items])=>'<h3 style="color:'+color+';margin:18px 0 8px">'+t+'</h3><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">'+items.map(([icon,label,go])=>'<button data-go="'+go+'" style="background:#fff;color:#221f3a;border:1px solid #e1def0;border-radius:16px;padding:14px 4px;font-size:14px;min-height:96px"><span style="font-size:28px;display:block;margin-bottom:6px">'+icon+"</span>"+label+"</button>").join("")+"</div>").join("")+"</div>";
+ home.innerHTML=header("متابعة المعلمين")+'<div style="padding:4px 14px 30px">'+"<div style='margin-top:14px'>"+accountCard()+"</div>"+groups.map(([t,color,items])=>'<h3 style="color:'+color+';margin:18px 0 8px">'+t+'</h3><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">'+items.map(([icon,label,go])=>'<button data-go="'+go+'" style="background:#fff;color:#221f3a;border:1px solid #e1def0;border-radius:16px;padding:14px 4px;font-size:14px;min-height:96px"><span style="font-size:28px;display:block;margin-bottom:6px">'+icon+"</span>"+label+"</button>").join("")+"</div>").join("")+"</div>";
  home.style.display="block"}
 async function showList(title,fetchItems){
  home.innerHTML=header(title,true)+'<div style="padding:14px" id="ttl">جارٍ التحميل…</div>';const el=home.querySelector("#ttl");
  try{const items=await fetchItems();if(el.isConnected)el.innerHTML=items.map(([name,sub,url])=>'<button data-url="'+esc(url)+'" style="display:block;width:100%;text-align:right;background:#fff;color:#221f3a;border:1px solid #e1def0;border-radius:12px;padding:12px;margin-bottom:8px;font-size:15px">'+esc(name)+'<br><small style="color:#6a6787">'+esc(sub)+"</small></button>").join("")||"ما في إشي لعرضه."}
  catch(e){el.textContent=e.message}}
 const myCourses=async()=>(await ajax("core_course_get_enrolled_courses_by_timeline_classification",{classification:"all",limit:0,offset:0,sort:"fullname"})).courses.map(c=>[c.fullname,c.coursecategory||"",c.viewurl]);
-const events=async()=>(await ajax("core_calendar_get_action_events_by_timesort",{timesortfrom:Math.floor(Date.now()/1000),limitnum:30})).events.map(e=>[e.name,((e.course&&e.course.fullname)||"")+" · "+new Date(e.timesort*1000).toLocaleDateString("ar-EG"),e.url]);
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 function showReport(week){
  $("ttf").value=week?iso(new Date(Date.now()-6*864e5)):"";$("ttt").value=week?iso(new Date()):"";
@@ -85,7 +84,7 @@ function showSettings(){
  +card("المعلم الحالي",'<p id="ttname">'+esc((me&&me.n)||myName||(me&&me.u)||"…")+"</p>")
  +(app.accountList?card("التبديل بين المعلمين",others+"<div>"+action("+ إضافة معلم","switch","")+action("نسيان كل الحسابات","forget")+"</div>"):card("التبديل بين المعلمين","<p>ثبّت آخر نسخة من التطبيق لتفعيل هاي الميزة.</p>"))
  +card("رابط المنصة المحفوظ",'<p dir="ltr" style="word-break:break-all">'+esc((app.site&&app.site())||root)+"</p>"+action("تغيير الرابط","change"))
- +card("التحديث",'<p id="ttup" role="status">نسخة الشاشات: 5</p>'+(app.checkUpdate?action("فحص التحديث","update"):""))
+ +card("التحديث",'<p id="ttup" role="status">نسخة الشاشات: 6</p>'+(app.checkUpdate?action("فحص التحديث","update"):""))
  +"</div>";
  home.style.display="block";
  fetchName().then(n=>{const el=home.querySelector("#ttname");if(n&&el)el.textContent=n})}
@@ -95,7 +94,7 @@ nav.onclick=e=>{const b=e.target.closest("button");if(!b)return;const t=b.datase
 home.onclick=e=>{const b=e.target.closest("button");if(!b)return;const g=b.dataset.go,u=b.dataset.url;
  if(u){if(u.startsWith(root+"/"))location.href=u;return}
  if(g==="home")showHome();else if(g==="report")showReport(false);else if(g==="week")showReport(true);
- else if(g==="courses")showList("مقرراتي",myCourses);else if(g==="events")showList("المواعيد القادمة",events);
+ else if(g==="courses")showList("مقرراتي",myCourses);else if(featureClick(g,b.dataset.user)){}
  else if(g==="site"){home.style.display="none";mark("site")}else if(g==="change")window.TTApp.changeSite();else if(g==="forget"){if(confirm("حذف كل الحسابات المحفوظة من الجوال؟")){app.forgetLogin();showSettings()}}else if(g==="switch")app.switchAccount(b.dataset.user);else if(g==="remove"){if(confirm("حذف هذا الحساب من الجوال؟")){app.removeAccount(b.dataset.user);showSettings()}}else if(g==="update"){home.querySelector("#ttup").textContent="جارٍ الفحص…";app.checkUpdate()}else location.href=root+g};
 const $=id=>box.querySelector("#"+id);
 const filtered=()=>rows.filter(r=>(!$("ttf").value||r.day>=$("ttf").value)&&(!$("ttt").value||(r.day&&r.day<=$("ttt").value)));
@@ -120,9 +119,152 @@ async function load(){
   $("ttm").textContent="تم. قرأت "+(courses.length-failed.length)+" من "+courses.length+" مساق.";render()
  }catch(e){$("ttm").textContent=e.message}
  $("ttr").disabled=false}
+/* ---------- تخزين على الجوال، لكل حساب لحاله ---------- */
+let accounts=[];try{accounts=app.accountList?JSON.parse(app.accountList()):[]}catch{}
+const meAcc=()=>accounts.find(a=>a.active)||{u:"default",n:""};
+const read=(k,d)=>{try{const v=app.loadData?app.loadData(k):localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}};
+const write=(k,v)=>{try{if(app.saveData)app.saveData(k,JSON.stringify(v));else localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const mine=k=>k+":"+meAcc().u;
+const $h=s=>home.querySelector(s);
+const panel=(title,body)=>{box.style.display="none";home.innerHTML=header(title,!window.TT_OFFLINE)+'<div style="padding:14px">'+body+"</div>";home.style.display="block";home.scrollTop=0};
+const field='style="width:100%;box-sizing:border-box;padding:11px;margin:4px 0 10px;border:1px solid #cfcbe4;border-radius:10px;font:inherit;background:#fff;color:#221f3a"';
+const doc=t=>new DOMParser().parseFromString(t,"text/html");
+async function page(path){const r=await fetch(root+path);const text=await r.text();if(/\/login\/index\.php/.test(r.url))throw Error("انتهت الجلسة. أعد تسجيل الدخول.");if(!r.ok)throw Error("المنصة رفضت فتح الصفحة (صلاحيات أو رابط غير موجود).");return{d:doc(text),url:r.url}}
+
+/* ---------- بطاقة الحساب والمزامنة ---------- */
+function accountCard(){
+ const c=read(mine("cache"),null),m=meAcc();
+ return card(esc(m.n||myName||m.u),'<p style="color:#6a6787;margin:6px 0">'+esc(document.title.split("|").pop().trim()||"منصة Moodle")+'</p><p id="ttsync" role="status" style="margin:6px 0">'+(c?"آخر مزامنة: "+new Date(c.at).toLocaleString("ar-EG")+" ("+c.courses.length+" مقرر)":"لم تتم المزامنة بعد.")+"</p>"+action("🔄 مزامنة","sync")+action("👥 تبديل الحساب","settings"))}
+let syncing=false;
+async function sync(){
+ if(syncing)return;syncing=true;const key=mine("cache"),say=t=>{const e=$h("#ttsync");if(e)e.textContent=t};
+ try{say("جارٍ جلب المقررات…");
+  const list=(await ajax("core_course_get_enrolled_courses_by_timeline_classification",{classification:"all",limit:0,offset:0,sort:"fullname"})).courses;
+  const out=[];let n=0;
+  for(const c of list){say("مزامنة "+(++n)+" من "+list.length);let sections=[];
+   try{const st=JSON.parse(await ajax("core_courseformat_get_state",{courseid:c.id}));sections=st.section.map(s=>({n:+(s.number??s.section),t:s.title}))}catch{}
+   out.push({id:c.id,name:c.fullname,sections})}
+  write(key,{at:Date.now(),courses:out});say("تمت المزامنة: "+out.length+" مقرر.");
+ }catch(e){say(e.message)}
+ syncing=false}
+
+/* ---------- كلمة المرور ---------- */
+let people=[],pwCourse="",pwRole="student";
+function showPasswords(){
+ const c=read(mine("cache"),null);
+ if(!c)return panel("تغيير كلمة المرور","<p>اعمل «مزامنة» من الصفحة الرئيسية أولًا.</p>");
+ panel("تغيير كلمة المرور",'<select id="pwc" '+field+'><option value="">اختر المقرر</option>'+c.courses.map(x=>'<option value="'+x.id+'">'+esc(x.name)+"</option>").join("")+'</select><div>'+action("الطلاب","pwrole","student")+action("المعلمون","pwrole","teacher")+'</div><input id="pwq" placeholder="ابحث بالاسم" '+field+'><div id="pwl"></div>');
+ $h("#pwc").onchange=e=>loadPeople(e.target.value);$h("#pwq").oninput=drawPeople}
+async function loadPeople(id){
+ pwCourse=id;people=[];const el=$h("#pwl");if(!id){el.textContent="";return}el.textContent="جارٍ جلب المشاركين…";
+ try{const{d}=await page("/user/index.php?id="+id+"&perpage=5000");const seen=new Set();
+  d.querySelectorAll("table tbody tr").forEach(tr=>{const a=tr.querySelector('a[href*="/user/view.php"]');if(!a)return;
+   const uid=new URL(a.getAttribute("href"),root).searchParams.get("id");if(!uid||seen.has(uid))return;seen.add(uid);
+   const x=a.cloneNode(true);x.querySelectorAll(".userinitials,img").forEach(e=>e.remove());
+   const text=tr.textContent;people.push({id:uid,name:x.textContent.trim(),text,role:/طالب|student/i.test(text)?"student":/معلم|مدرس|teacher/i.test(text)?"teacher":""})});
+  if(pwCourse===id)drawPeople();if(!people.length)el.textContent="ما قدرت أقرأ قائمة المشاركين بهذا المقرر."}
+ catch(e){el.textContent=e.message}}
+function drawPeople(){
+ const q=$h("#pwq").value.trim(),list=people.filter(p=>p.role===pwRole&&q.split(/\s+/).every(w=>p.text.includes(w)));
+ $h("#pwl").innerHTML=list.slice(0,80).map(p=>'<button data-go="pwpick" data-user="'+p.id+'" style="display:block;width:100%;text-align:right;background:#fff;color:#221f3a;border:1px solid #e1def0;border-radius:12px;padding:12px;margin-bottom:8px">'+esc(p.name)+"</button>").join("")||"<p>لا توجد نتائج.</p>"}
+function showPerson(uid){
+ const p=people.find(x=>x.id===uid);if(!p)return;
+ panel("تغيير كلمة المرور",card(esc(p.name),(p.role==="student"?"<div>"+action("↺ إرجاع للكلمة الافتراضية","pwdefault",uid)+"</div>":"")+'<input id="pw1" type="password" placeholder="كلمة المرور الجديدة" autocomplete="new-password" '+field+'><input id="pw2" type="password" placeholder="تأكيد كلمة المرور" autocomplete="new-password" '+field+'><p style="font-size:13px;color:#6a6787">٧ خانات على الأقل، حرف كبير، حرف صغير، رقم، ورمز.</p>'+action("✓ تغيير كلمة المرور","pwsave",uid)+action("رجوع للقائمة","pwback"))+'<p id="pwm" role="status" style="font-weight:bold"></p>')}
+const strong=p=>p.length>=7&&/[A-Z]/.test(p)&&/[a-z]/.test(p)&&/\d/.test(p)&&/[^A-Za-z0-9]/.test(p);
+async function changePassword(uid,pass){
+ const path="/local/studentpassword/change.php?courseid="+pwCourse+"&userid="+uid,{d,url}=await page(path);
+ const form=[...d.querySelectorAll("form")].find(f=>f.querySelectorAll('input[type=password]').length===2);
+ if(!form)throw Error("ما لقيت نموذج تغيير كلمة المرور. ممكن ما إلك صلاحية على هذا الحساب.");
+ const data=new URLSearchParams(new FormData(form));form.querySelectorAll("input[type=password]").forEach(i=>data.set(i.name,pass));
+ const btn=form.querySelector("input[type=submit]:not([name=cancel]),button[type=submit]:not([name=cancel])");if(btn&&btn.name)data.set(btn.name,btn.value);
+ const r=await fetch(new URL(form.getAttribute("action")||url,url),{method:"POST",body:data}),out=doc(await r.text());
+ const err=[...out.querySelectorAll(".invalid-feedback,.form-control-feedback,.alert-danger,.errorbox")].map(e=>e.textContent.trim()).filter(Boolean)[0];
+ if(!r.ok||err)throw Error(err||"المنصة رفضت التغيير.");
+ if(out.querySelector(".alert-success")||r.url!==new URL(url).href)return "تم تغيير كلمة المرور.";
+ return "أُرسل الطلب، بس المنصة ما أكدت النجاح. تأكد قبل ما تبلغ الطالب."}
+async function defaultPassword(uid){
+ const{d}=await page("/user/view.php?id="+uid+"&course="+pwCourse);
+ const dt=[...d.querySelectorAll("dt")].find(e=>/date of birth|تاريخ الميلاد/i.test(e.textContent)),m=dt&&dt.nextElementSibling&&dt.nextElementSibling.textContent.match(/(19|20)\d{2}/);
+ if(!m)throw Error("ما لقيت تاريخ الميلاد بملف الطالب. ما غيّرت إشي.");
+ return "St@"+m[0]}
+async function pwAction(uid,useDefault){
+ const p=people.find(x=>x.id===uid),say=t=>{const e=$h("#pwm");if(e)e.textContent=t};
+ try{let pass;
+  if(useDefault){say("جارٍ قراءة سنة الميلاد…");pass=await defaultPassword(uid)}
+  else{pass=$h("#pw1").value;if(pass!==$h("#pw2").value)return say("الكلمتان غير متطابقتين.");if(!strong(pass))return say("الكلمة ما بتحقق الشروط.")}
+  if(!confirm("تغيير كلمة مرور: "+p.name+(useDefault?"\nالكلمة الجديدة: "+pass:"")+"\nمتأكد؟"))return say("");
+  say("جارٍ التغيير…");say(await changePassword(uid,pass))
+ }catch(e){say(e.message)}}
+
+/* ---------- التحضير دون اتصال ---------- */
+const kinds={forum:"💬 منتدى",assign:"📝 واجب",url:"🔗 رابط"};
+const outbox=()=>read(mine("outbox"),[]),saveOutbox=v=>write(mine("outbox"),v);
+let publishing=false;
+function showPrep(draft){
+ const c=read(mine("cache"),null),m=meAcc(),d=draft||{kind:"forum",name:"",html:"",courses:[],section:""};
+ if(!c)return panel("التحضير دون اتصال","<p>لازم «مزامنة» مرة وحدة وإنت متصل، عشان تنحفظ المقررات وأقسامها على الجوال.</p>"+(window.TT_OFFLINE?action("إعادة الاتصال","retry"):""));
+ const items=outbox(),waiting=items.filter(i=>i.targets.some(t=>t.state==="wait")).length;
+ const maxW=Math.max(0,...c.courses.flatMap(x=>x.sections.map(s=>s.n)));
+ const weeks=Array.from({length:maxW+1},(_,n)=>{const s=c.courses.flatMap(x=>x.sections).find(s=>s.n===n);return'<option value="'+n+'"'+(d.section!==""&&+d.section===n?" selected":"")+">"+esc(s?s.t:"القسم "+n)+"</option>"}).join("");
+ const stateText={wait:"🟠 بانتظار النشر",done:"🟢 نُشر",check:"🔴 تأكد يدويًا"};
+ const templates=read("templates",[]),others=accounts.filter(a=>!a.active);
+ panel("التحضير دون اتصال",
+  card("تُنشر بحساب: "+esc(m.n||m.u),window.TT_OFFLINE?"<p>لا يوجد اتصال الآن. جهّز واحفظ، وانشر لما يرجع.</p>"+action("إعادة الاتصال","retry"):"")
+  +card("صندوق النشر ("+waiting+" بالانتظار)",items.map((i,x)=>'<div style="border-top:1px solid #eee;margin-top:8px;padding-top:6px">'+esc(kinds[i.kind])+" — "+esc(i.name)+i.targets.map(t=>"<br><small>"+stateText[t.state]+" · "+esc(t.name)+(t.error?" — "+esc(t.error):"")+"</small>").join("")+"<br>"+action("حذف","obdel",String(x))+"</div>").join("")+(window.TT_OFFLINE?"":"<div>"+action("⬆ نشر الآن","publish")+'</div><label style="display:block;margin-top:8px"><input type="checkbox" id="auto"'+(read("auto",false)?" checked":"")+'> انشر تلقائيًا لما أفتح التطبيق</label>')+'<p id="obm" role="status"></p>')
+  +(templates.length?card("النماذج",templates.map((t,x)=>"<div>"+esc(t.name)+" "+action("استخدام","tpluse",String(x))+action("حذف","tpldel",String(x))+"</div>").join("")):"")
+  +card("تجهيز نشاط جديد",'<label>النوع<select id="kind" '+field+">"+Object.entries(kinds).map(([k,v])=>'<option value="'+k+'"'+(k===d.kind?" selected":"")+">"+v+"</option>").join("")+'</select></label><p style="font-size:13px;color:#6a6787">الملف والاختبار لسا قيد العمل.</p><input id="cq" placeholder="ابحث بالمادة أو الصف" '+field+'><div id="cl" style="max-height:220px;overflow:auto;border:1px solid #e1def0;border-radius:10px;padding:8px;margin-bottom:10px">'+c.courses.map(x=>'<label style="display:block;margin-bottom:8px"><input type="checkbox" value="'+x.id+'"'+(d.courses.includes(x.id)?" checked":"")+"> "+esc(x.name)+"</label>").join("")+'</div><label>الأسبوع (القسم)<select id="sec" '+field+'><option value="">— اختر —</option>'+weeks+'</select></label><input id="nm" placeholder="الاسم، مثل: ورقة عمل الأسبوع الثالث" value="'+esc(d.name)+'" '+field+'><input id="link" type="url" dir="ltr" placeholder="https://… (لنوع الرابط)" value="'+esc(d.link||"")+'" '+field+'><div>'+action("<b>B</b>","fmt","bold")+action("<i>I</i>","fmt","italic")+action("<u>U</u>","fmt","underline")+action("• قائمة","fmt","insertUnorderedList")+action("🔗","fmt","createLink")+'</div><div id="ed" contenteditable="true" aria-label="الوصف" style="min-height:120px;border:1px solid #cfcbe4;border-radius:10px;padding:10px;margin:8px 0"></div><label style="display:block"><input type="checkbox" id="showd"'+(d.showdesc?" checked":"")+'> اعرض الوصف في صفحة المقرر</label><label style="display:block"><input type="checkbox" id="hid"'+(d.hidden?" checked":"")+'> مخفي عن الطلاب حتى أُظهره</label><label style="display:block;margin-top:8px">متاح من تاريخ (اختياري)<input type="date" id="fromd" value="'+esc(d.from||"")+'" '+field+'></label>'+action("✓ حفظ في صندوق النشر","obsave")+action("⭳ حفظ نموذجًا","tplsave")+(others.length?'<div style="margin-top:8px">نسخ إلى: '+others.map(a=>action(esc(a.n||a.u),"copyto",a.u)).join("")+"</div>":"")+'<p id="pm" role="status" style="font-weight:bold"></p>'));
+ const tmp=doc(d.html||"");tmp.querySelectorAll("script,style,iframe,object").forEach(e=>e.remove());tmp.querySelectorAll("*").forEach(e=>[...e.attributes].forEach(a=>{if(/^on/i.test(a.name))e.removeAttribute(a.name)}));$h("#ed").innerHTML=tmp.body.innerHTML;
+ $h("#cq").oninput=e=>home.querySelectorAll("#cl label").forEach(l=>l.style.display=l.textContent.includes(e.target.value.trim())?"block":"none");
+ const auto=$h("#auto");if(auto)auto.onchange=()=>write("auto",auto.checked)}
+function draftFromForm(){return{kind:$h("#kind").value,name:$h("#nm").value.trim(),link:$h("#link").value.trim(),html:$h("#ed").innerHTML,courses:[...home.querySelectorAll("#cl input:checked")].map(i=>+i.value),section:$h("#sec").value,showdesc:$h("#showd").checked,hidden:$h("#hid").checked,from:$h("#fromd").value}}
+function saveDraft(){
+ const d=draftFromForm(),say=t=>$h("#pm").textContent=t,c=read(mine("cache"),null);
+ if(!d.courses.length||d.section===""||!d.name)return say("اختر المقرر والأسبوع واكتب الاسم.");
+ if(d.kind==="url"&&!/^https?:\/\//i.test(d.link))return say("اكتب رابطًا يبدأ بـ https://");
+ d.targets=d.courses.map(id=>({id,name:c.courses.find(x=>x.id===id).name,state:"wait"}));
+ saveOutbox([...outbox(),d]);showPrep();$h("#obm").textContent="تم الحفظ في صندوق النشر."}
+async function createModule(item,courseid){
+ const{d,url}=await page("/course/modedit.php?add="+item.kind+"&type=&course="+courseid+"&section="+item.section+"&return=0&sr=0");
+ const form=d.querySelector('form[action*="modedit.php"]');if(!form)throw Error("ما قدرت أفتح نموذج الإضافة (صلاحيات).");
+ const data=new URLSearchParams(new FormData(form));
+ data.set("name",item.name);data.set("introeditor[text]",item.html);data.set("introeditor[format]","1");
+ if(item.showdesc)data.set("showdescription","1");data.set("visible",item.hidden?"0":"1");
+ if(item.kind==="url")data.set("externalurl",item.link);
+ if(item.from)data.set("availabilityconditionsjson",JSON.stringify({op:"&",c:[{type:"date",d:">=",t:Math.floor(new Date(item.from+"T00:00:00").getTime()/1000)}],showc:[true]}));
+ data.set("submitbutton2","1");
+ return{url:new URL(form.getAttribute("action"),url),data}}
+async function publish(){
+ if(publishing||window.TT_OFFLINE)return;publishing=true;const key=mine("outbox"),say=t=>{const e=$h("#obm");if(e)e.textContent=t};
+ const items=read(key,[]);let ok=0,bad=0;
+ for(const item of items)for(const t of item.targets){
+  if(t.state!=="wait")continue;say("جارٍ نشر «"+item.name+"» في "+t.name);let sent=false;
+  try{const req=await createModule(item,t.id);
+   t.state="check";t.error="انقطع أثناء النشر";write(key,items);sent=true;
+   const r=await fetch(req.url,{method:"POST",body:req.data});
+   if(r.ok&&/\/course\/view\.php/.test(r.url)){t.state="done";delete t.error;ok++}
+   else{const e=[...doc(await r.text()).querySelectorAll(".invalid-feedback,.form-control-feedback,.errorbox,.alert-danger")].map(e=>e.textContent.trim()).filter(Boolean)[0];t.error=e||"المنصة ما أكدت النشر. افحص المقرر.";bad++}
+  }catch(e){if(!sent){t.error=e.message}bad++}
+  write(key,items)}
+ publishing=false;
+ if($h("#obm")){showPrep();say("انتهى: نُشر "+ok+(bad?"، وتعذّر "+bad:"")+".")}}
+function featureClick(g,u){
+ if(g==="sync")sync();else if(g==="settings")showSettings();
+ else if(g==="passwords")showPasswords();else if(g==="pwrole"){pwRole=u;drawPeople()}else if(g==="pwpick")showPerson(u);
+ else if(g==="pwback"){showPasswords();const s=$h("#pwc");s.value=pwCourse;loadPeople(pwCourse)}
+ else if(g==="pwsave")pwAction(u,false);else if(g==="pwdefault")pwAction(u,true);
+ else if(g==="prep")showPrep();else if(g==="obsave")saveDraft();else if(g==="publish")publish();
+ else if(g==="obdel"){if(confirm("حذف من صندوق النشر؟")){const v=outbox();v.splice(+u,1);saveOutbox(v);showPrep()}}
+ else if(g==="tplsave"){const d=draftFromForm();if(!d.name)return $h("#pm").textContent="اكتب الاسم أولًا.";d.courses=[];write("templates",[...read("templates",[]),d]);$h("#pm").textContent="انحفظ النموذج."}
+ else if(g==="tpluse")showPrep(read("templates",[])[+u]);
+ else if(g==="tpldel"){const v=read("templates",[]);v.splice(+u,1);write("templates",v);showPrep()}
+ else if(g==="copyto"){const d=draftFromForm();if(!d.name)return $h("#pm").textContent="اكتب الاسم أولًا.";const k="outbox:"+u,c=read("cache:"+u,null);if(!c)return $h("#pm").textContent="هذا المعلم ما عمل مزامنة بعد.";d.courses=[];const list=read("templates",[]);write("templates",[...list,d]);$h("#pm").textContent="انحفظ كنموذج: بدّل للحساب التاني، واضغط «استخدام» واختر مقرراته."}
+ else if(g==="retry")location.href=root+"/";
+ else return false;return true}
+if(window.TT_OFFLINE){nav.style.display="none";home.style.bottom="0";showPrep()}else{
 mark("site");fetchName();
 $("ttx").textContent="رجوع";$("ttx").onclick=()=>{box.style.display="none";showHome()};
-if(/\/my\/?(index\.php)?$/.test(location.pathname)||location.href.replace(/\/(index\.php)?$/,"")===root)showHome();$("ttr").onclick=load;$("ttf").onchange=$("ttt").onchange=render;
+if(/\/my\/?(index\.php)?$/.test(location.pathname)||location.href.replace(/\/(index\.php)?$/,"")===root)showHome();
+if(read("auto",false))publish()}$("ttr").onclick=load;$("ttf").onchange=$("ttt").onchange=render;
 $("ttc").onclick=()=>{const cell=v=>{v=String(v??"");if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
  window.TTApp.share([["المعلم","المساق","النشاط","النوع","التاريخ"],...filtered().map(r=>[r.who,r.course,r.name,typeName(r.type),r.time])].map(r=>r.map(cell).join(",")).join("\r\n"))};
 })();
