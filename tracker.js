@@ -1,4 +1,4 @@
-// v=6
+// v=7
 // ==UserScript==
 // @name         متابعة المعلمين
 // @version      1.0
@@ -84,7 +84,7 @@ function showSettings(){
  +card("المعلم الحالي",'<p id="ttname">'+esc((me&&me.n)||myName||(me&&me.u)||"…")+"</p>")
  +(app.accountList?card("التبديل بين المعلمين",others+"<div>"+action("+ إضافة معلم","switch","")+action("نسيان كل الحسابات","forget")+"</div>"):card("التبديل بين المعلمين","<p>ثبّت آخر نسخة من التطبيق لتفعيل هاي الميزة.</p>"))
  +card("رابط المنصة المحفوظ",'<p dir="ltr" style="word-break:break-all">'+esc((app.site&&app.site())||root)+"</p>"+action("تغيير الرابط","change"))
- +card("التحديث",'<p id="ttup" role="status">نسخة الشاشات: 6</p>'+(app.checkUpdate?action("فحص التحديث","update"):""))
+ +card("التحديث",'<p id="ttup" role="status">نسخة الشاشات: 7</p>'+(app.checkUpdate?action("فحص التحديث","update"):""))
  +"</div>";
  home.style.display="block";
  fetchName().then(n=>{const el=home.querySelector("#ttname");if(n&&el)el.textContent=n})}
@@ -144,32 +144,63 @@ async function sync(){
   for(const c of list){say("مزامنة "+(++n)+" من "+list.length);let sections=[];
    try{const st=JSON.parse(await ajax("core_courseformat_get_state",{courseid:c.id}));sections=st.section.map(s=>({n:+(s.number??s.section),t:s.title}))}catch{}
    out.push({id:c.id,name:c.fullname,sections})}
-  write(key,{at:Date.now(),courses:out});say("تمت المزامنة: "+out.length+" مقرر.");
+  write(key,{at:Date.now(),courses:out});const found=await buildIndex(out,say);
+  say("تمت المزامنة: "+out.length+" مقرر"+(found?"، "+found.list.length+" اسم.":"."));
  }catch(e){say(e.message)}
  syncing=false}
 
-/* ---------- كلمة المرور ---------- */
-let people=[],pwCourse="",pwRole="student";
+/* ---------- كلمة المرور: بحث بكل المقررات ---------- */
+let people=[],pwCourse="",pwRole="student",pwQuery="";
+const norm=t=>String(t||"").replace(/[\u064B-\u0652\u0640\u200E\u200F]/g,"").replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\s+/g," ").trim().toLowerCase();
+function getToken(){return new Promise(done=>{
+ if(!app.requestToken)return done("");const t=setTimeout(()=>done(""),30000);
+ window.__ttToken=v=>{clearTimeout(t);done(v||"")};app.requestToken()})}
+async function webService(token,courseid){
+ const q=new URLSearchParams({wstoken:token,wsfunction:"core_enrol_get_enrolled_users",moodlewsrestformat:"json",courseid,"options[0][name]":"userfields","options[0][value]":"id,fullname,username,idnumber,roles,customfields"});
+ const r=await fetch(root+"/webservice/rest/server.php",{method:"POST",body:q}),j=await r.json();
+ if(!Array.isArray(j))throw Error(j.message||"خطأ من المنصة");
+ return j.map(u=>{const roles=(u.roles||[]).map(x=>x.shortname).join(" "),nid=(u.customfields||[]).filter(f=>/national|هوية|الهوية/i.test((f.name||"")+" "+(f.shortname||""))).map(f=>f.value);
+  return{id:String(u.id),name:u.fullname,ids:[u.username,u.idnumber,...nid].filter(Boolean).join(" "),role:/student/i.test(roles)?"student":/teacher/i.test(roles)?"teacher":""}})}
+async function webPage(courseid){
+ const{d}=await page("/user/index.php?id="+courseid+"&perpage=5000"),out=[];
+ d.querySelectorAll("table tbody tr").forEach(tr=>{const a=tr.querySelector('a[href*="/user/view.php"]');if(!a)return;
+  const id=new URL(a.getAttribute("href"),root).searchParams.get("id"),x=a.cloneNode(true),text=tr.textContent;x.querySelectorAll(".userinitials,img").forEach(e=>e.remove());
+  if(id)out.push({id,name:x.textContent.trim(),ids:(text.match(/\d{6,}/g)||[]).join(" "),role:/طالب|student/i.test(text)?"student":/معلم|مدرس|teacher/i.test(text)?"teacher":""})});
+ return out}
+let indexing=false;
+async function buildIndex(courses,say){
+ if(indexing)return null;indexing=true;const key=mine("people"),all=new Map();let n=0,failed=0;
+ try{const token=await getToken();
+  for(const c of courses){say("قراءة الأسماء: "+(++n)+" من "+courses.length);
+   try{let list;try{list=token?await webService(token,c.id):await webPage(c.id)}catch{list=await webPage(c.id)}
+    for(const p of list){if(!p.role)continue;const k=p.id+p.role;if(!all.has(k))all.set(k,Object.assign(p,{course:c.id,courseName:c.name}))}
+   }catch{failed++}}
+  const data={at:Date.now(),list:[...all.values()],failed,full:!!token};
+  if(data.list.length)write(key,data);return data}
+ finally{indexing=false}}
 function showPasswords(){
  const c=read(mine("cache"),null);
  if(!c)return panel("تغيير كلمة المرور","<p>اعمل «مزامنة» من الصفحة الرئيسية أولًا.</p>");
- panel("تغيير كلمة المرور",'<select id="pwc" '+field+'><option value="">اختر المقرر</option>'+c.courses.map(x=>'<option value="'+x.id+'">'+esc(x.name)+"</option>").join("")+'</select><div>'+action("الطلاب","pwrole","student")+action("المعلمون","pwrole","teacher")+'</div><input id="pwq" placeholder="ابحث بالاسم" '+field+'><div id="pwl"></div>');
- $h("#pwc").onchange=e=>loadPeople(e.target.value);$h("#pwq").oninput=drawPeople}
-async function loadPeople(id){
- pwCourse=id;people=[];const el=$h("#pwl");if(!id){el.textContent="";return}el.textContent="جارٍ جلب المشاركين…";
- try{const{d}=await page("/user/index.php?id="+id+"&perpage=5000");const seen=new Set();
-  d.querySelectorAll("table tbody tr").forEach(tr=>{const a=tr.querySelector('a[href*="/user/view.php"]');if(!a)return;
-   const uid=new URL(a.getAttribute("href"),root).searchParams.get("id");if(!uid||seen.has(uid))return;seen.add(uid);
-   const x=a.cloneNode(true);x.querySelectorAll(".userinitials,img").forEach(e=>e.remove());
-   const text=tr.textContent;people.push({id:uid,name:x.textContent.trim(),text,role:/طالب|student/i.test(text)?"student":/معلم|مدرس|teacher/i.test(text)?"teacher":""})});
-  if(pwCourse===id)drawPeople();if(!people.length)el.textContent="ما قدرت أقرأ قائمة المشاركين بهذا المقرر."}
- catch(e){el.textContent=e.message}}
+ const data=read(mine("people"),null);people=data?data.list:[];
+ panel("تغيير كلمة المرور",'<p style="color:#6a6787">اختر طالبًا أو معلّمًا، ثم غيّر كلمة المرور داخل التطبيق. البحث يشمل كل مقرراتك.</p><div>'+action("الطلاب","pwrole","student")+action("المعلمون","pwrole","teacher")+'</div><input id="pwq" placeholder="الاسم أو رقم الهوية" value="'+esc(pwQuery)+'" '+field+'><p id="pwi" role="status" style="font-size:13px;color:#6a6787"></p>'+action("تحديث قائمة الأسماء","pwindex")+'<div id="pwl" style="margin-top:10px"></div>');
+ $h("#pwq").oninput=e=>{pwQuery=e.target.value;drawPeople()};
+ indexNote(data);drawPeople();if(!data)refreshIndex()}
+function indexNote(data){const e=$h("#pwi");if(e&&data)e.textContent=data.list.length+" اسم · "+new Date(data.at).toLocaleDateString("ar-EG")+(data.failed?" · "+data.failed+" مقرر لم يُقرأ":"")+(data.full?"":" · البحث برقم الهوية قد لا يعمل")}
+async function refreshIndex(){
+ const c=read(mine("cache"),null),say=t=>{const e=$h("#pwi");if(e)e.textContent=t};if(!c)return;
+ const data=await buildIndex(c.courses,say);
+ if(!data)return;if(!data.list.length)return say("ما قدرت أقرأ أي أسماء. تأكد من الاتصال والصلاحيات.");
+ if($h("#pwq")){people=data.list;indexNote(data);drawPeople()}}
 function drawPeople(){
- const q=$h("#pwq").value.trim(),list=people.filter(p=>p.role===pwRole&&q.split(/\s+/).every(w=>p.text.includes(w)));
- $h("#pwl").innerHTML=list.slice(0,80).map(p=>'<button data-go="pwpick" data-user="'+p.id+'" style="display:block;width:100%;text-align:right;background:#fff;color:#221f3a;border:1px solid #e1def0;border-radius:12px;padding:12px;margin-bottom:8px">'+esc(p.name)+"</button>").join("")||"<p>لا توجد نتائج.</p>"}
+ const el=$h("#pwl");if(!el)return;const q=norm(pwQuery);
+ $h("#pwq").setAttribute("aria-label","ابحث بالاسم أو برقم الهوية");
+ if(q.length<2){el.innerHTML="<p>اكتب حرفين على الأقل من الاسم، أو أرقامًا من الهوية.</p>";return}
+ const words=q.split(" "),digits=/^\d+$/.test(q);
+ const list=people.filter(p=>p.role===pwRole&&(digits?p.ids.includes(q):words.every(w=>norm(p.name).includes(w))));
+ el.innerHTML=list.slice(0,60).map(p=>'<button data-go="pwpick" data-user="'+p.id+'" style="display:block;width:100%;text-align:right;background:#fff;color:#221f3a;border:1px solid #e1def0;border-radius:12px;padding:12px;margin-bottom:8px">'+esc(p.name)+'<br><small style="color:#6a6787">'+esc(p.courseName)+"</small></button>").join("")||"<p>لا توجد نتائج.</p>"}
 function showPerson(uid){
- const p=people.find(x=>x.id===uid);if(!p)return;
- panel("تغيير كلمة المرور",card(esc(p.name),(p.role==="student"?"<div>"+action("↺ إرجاع للكلمة الافتراضية","pwdefault",uid)+"</div>":"")+'<input id="pw1" type="password" placeholder="كلمة المرور الجديدة" autocomplete="new-password" '+field+'><input id="pw2" type="password" placeholder="تأكيد كلمة المرور" autocomplete="new-password" '+field+'><p style="font-size:13px;color:#6a6787">٧ خانات على الأقل، حرف كبير، حرف صغير، رقم، ورمز.</p>'+action("✓ تغيير كلمة المرور","pwsave",uid)+action("رجوع للقائمة","pwback"))+'<p id="pwm" role="status" style="font-weight:bold"></p>')}
+ const p=people.find(x=>x.id===uid&&x.role===pwRole);if(!p)return;pwCourse=p.course;
+ panel("تغيير كلمة المرور",card(esc(p.name),'<p style="color:#6a6787;font-size:13px">'+esc(p.courseName)+"</p>"+(p.role==="student"?"<div>"+action("↺ إرجاع للكلمة الافتراضية","pwdefault",uid)+"</div>":"")+'<input id="pw1" type="password" placeholder="كلمة المرور الجديدة" autocomplete="new-password" '+field+'><input id="pw2" type="password" placeholder="تأكيد كلمة المرور" autocomplete="new-password" '+field+'><p style="font-size:13px;color:#6a6787">٧ خانات على الأقل، حرف كبير، حرف صغير، رقم، ورمز.</p>'+action("✓ تغيير كلمة المرور","pwsave",uid)+action("رجوع للبحث","pwback"))+'<p id="pwm" role="status" style="font-weight:bold"></p>')}
 const strong=p=>p.length>=7&&/[A-Z]/.test(p)&&/[a-z]/.test(p)&&/\d/.test(p)&&/[^A-Za-z0-9]/.test(p);
 async function changePassword(uid,pass){
  const path="/local/studentpassword/change.php?courseid="+pwCourse+"&userid="+uid,{d,url}=await page(path);
@@ -188,7 +219,7 @@ async function defaultPassword(uid){
  if(!m)throw Error("ما لقيت تاريخ الميلاد بملف الطالب. ما غيّرت إشي.");
  return "St@"+m[0]}
 async function pwAction(uid,useDefault){
- const p=people.find(x=>x.id===uid),say=t=>{const e=$h("#pwm");if(e)e.textContent=t};
+ const p=people.find(x=>x.id===uid&&x.role===pwRole),say=t=>{const e=$h("#pwm");if(e)e.textContent=t};
  try{let pass;
   if(useDefault){say("جارٍ قراءة سنة الميلاد…");pass=await defaultPassword(uid)}
   else{pass=$h("#pw1").value;if(pass!==$h("#pw2").value)return say("الكلمتان غير متطابقتين.");if(!strong(pass))return say("الكلمة ما بتحقق الشروط.")}
@@ -250,7 +281,7 @@ async function publish(){
 function featureClick(g,u){
  if(g==="sync")sync();else if(g==="settings")showSettings();
  else if(g==="passwords")showPasswords();else if(g==="pwrole"){pwRole=u;drawPeople()}else if(g==="pwpick")showPerson(u);
- else if(g==="pwback"){showPasswords();const s=$h("#pwc");s.value=pwCourse;loadPeople(pwCourse)}
+ else if(g==="pwback")showPasswords();else if(g==="pwindex")refreshIndex()
  else if(g==="pwsave")pwAction(u,false);else if(g==="pwdefault")pwAction(u,true);
  else if(g==="prep")showPrep();else if(g==="obsave")saveDraft();else if(g==="publish")publish();
  else if(g==="obdel"){if(confirm("حذف من صندوق النشر؟")){const v=outbox();v.splice(+u,1);saveOutbox(v);showPrep()}}
