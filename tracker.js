@@ -1,4 +1,4 @@
-// v=20
+// v=21
 // ==UserScript==
 // @name         متابعة المعلمين
 // @version      1.0
@@ -51,8 +51,8 @@ home.style.cssText="position:fixed;top:0;left:0;right:0;bottom:64px;z-index:9999
 document.body.append(home,box,nav);
 const groups=[
  ["التحضير والنشر","#b4531a",[["📤","التحضير دون اتصال","prep"],["💬","الرسائل","/message/index.php"],["🌐","الموقع الكامل","site"]]],
- ["المتابعة","#0f7b55",[["👩‍🏫","نشاط المعلمين","report"],["🗓️","ملخص الأسبوع","week"],["📚","مقرراتي","courses"]]],
- ["الحسابات","#3b3486",[["🔑","كلمة المرور","passwords"],["🔔","الإشعارات","/message/output/popup/notifications.php"]]]];
+ ["التقارير","#0f7b55",[["🗓️","ملخص الأسبوع","week"],["📊","الدخول إلى مودل","access"],["👩‍🏫","نشاط المعلمين والطلاب","activity"],["✔️","الامتحانات الشهرية","soon"],["📋","لوحة المدير","soon"],["👁️","الدخول إلى رابط","soon"]]],
+ ["الحسابات","#3b3486",[["📚","مقرراتي","courses"],["🔑","كلمة المرور","passwords"],["🔔","الإشعارات","/message/output/popup/notifications.php"]]]];
 function header(title,back){return'<div style="background:#3b3486;color:#fff;padding:18px 16px;display:flex;justify-content:space-between;align-items:center"><b style="font-size:21px">'+title+"</b>"+(back?'<button data-go="home" style="padding:8px 14px;border:0;border-radius:8px">رجوع</button>':"")+"</div>"}
 function showHome(){
  box.style.display="none";mark("home");
@@ -80,7 +80,8 @@ async function fetchName(force){
  return name}
 const card=(title,body)=>'<div style="background:#fff;border:1px solid #e1def0;border-radius:14px;padding:14px;margin-bottom:12px"><b>'+title+"</b>"+body+"</div>";
 const action=(label,go,user)=>'<button data-go="'+go+'"'+(user===undefined?"":' data-user="'+esc(user)+'"')+' style="padding:9px 14px;margin:8px 0 0 8px;border:0;border-radius:10px;background:#3b3486;color:#fff">'+label+"</button>";
-const NEWS=[[23,["إصلاح الدخول التلقائي للمنصة","خيارات الأنواع بتنقرأ مرة وحدة، وحفظ الأقسام صار أسرع"]],
+const NEWS=[[25,["قسم التقارير: الدخول إلى مودل، آخر دخول للمعلمين، المتابعة الأسبوعية","تصدير Excel وPDF ومشاركة"]],
+[23,["إصلاح الدخول التلقائي للمنصة","خيارات الأنواع بتنقرأ مرة وحدة، وحفظ الأقسام صار أسرع"]],
 [22,["استيراد من مقرر، ونقل وحذف النشاطات والموارد"]],
 [21,["رفع ملف ومجلد ومحتوى تفاعلي وH5P وسكورم ورزمة IMS","إنشاء كتاب ودرس وقاعدة بيانات وقاموس وإفادة وورشة عمل"]],
 [20,["البرنامج بيفتح على الرئيسية مباشرة","الدخول للمنصة بالخلفية، وتبديل المعلمين بدون كتابة","خروج من المنصة لما تسكّر البرنامج","تعديل كلمة المرور المحفوظة لكل معلم"]],
@@ -879,8 +880,197 @@ async function refreshForms(){
  if(filling)return say("القراءة شغالة، استنى شوي.");filling=true;keepAwake(true);
  try{const failed=await saveForms(say);say(failed?"انحفظت، ما عدا "+failed+" نوع.":"✅ انحفظت خيارات الأنواع.")}catch(e){say("❌ "+e.message)}
  filling=false;keepAwake(false)}
+/* ---------- التقارير ---------- */
+let reportBusy=false,reportNote="",rf={period:"all",q:"",chip:"",type:"last",week:"",subject:"",group:"",open:""};
+const arNum=n=>Number(n).toLocaleString("ar-EG");
+const dayStr=ms=>new Date(ms).toLocaleString("ar-EG",{year:"numeric",month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit"});
+const schoolStart=()=>read(mine("yearstart"),"2026-09-01");
+// "اللغة العربية-السابع الأساسي-الشعبة 1 [SC-…]" ← المادة والصف والشعبة
+function courseParts(name){
+ const p=String(name).replace(/\[[^\]]*\]/g,"").split(/\s*[-–]\s*/).map(x=>x.trim()).filter(Boolean);
+ if(p.length<2)return{subject:String(name),group:String(name)};
+ const sec=p.slice(2).join(" ").replace(/الشعبة|شعبة/g,"").trim();
+ return{subject:p[0],group:(p[1].replace(/الأساسي|الاساسي/g,"").trim()+" "+sec).trim()}}
+const tile=(n,label,color)=>'<div style="background:#fff;border:1px solid #e1def0;border-radius:12px;padding:10px 2px;text-align:center"><b style="font-size:20px;color:'+(color||"#221f3a")+'">'+n+'</b><div style="font-size:12px;color:#6a6787">'+label+"</div></div>";
+const tiles=list=>'<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px">'+list.join("")+"</div>";
+const chip=(label,attr,on)=>'<button type="button" '+attr+' style="padding:9px 13px;margin:0 0 6px 6px;border-radius:20px;border:1px solid #cfcbe4;font:inherit;font-size:14px;'+(on?"background:#3b3486;color:#fff":"background:#fff;color:#221f3a")+'">'+label+"</button>";
+const bar=pct=>'<div style="height:9px;border-radius:6px;background:#c24436;overflow:hidden;margin:6px 0"><div style="height:9px;width:'+pct+'%;background:#1c8a64"></div></div>';
+const rcard=inner=>'<div style="background:#fff;border:1px solid #e1def0;border-radius:14px;padding:12px;margin-bottom:8px">'+inner+"</div>";
+const pctOf=(a,b)=>b?Math.round(a*100/b):0;
+const exportBar=()=>'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;position:sticky;bottom:0;background:#f6f5fb;padding:8px 0">'+[["xlsx","⬇️ Excel"],["pdf","⬇️ PDF"],["share","🔗 مشاركة"]].map(([f,l])=>'<button type="button" data-ex="'+f+'" style="padding:13px 2px;border:0;border-radius:12px;background:#3b3486;color:#fff;font:inherit">'+l+"</button>").join("")+"</div>";
+function exportData(data,format){
+ if(!app.exportReport)return flash("حدّث التطبيق عشان يشتغل التصدير.");
+ data.name+=" - "+iso(new Date());app.exportReport(JSON.stringify(data),format)}
+const rsay=t=>{const e=$h("#rm");if(e)e.textContent=t};
+/* جلب آخر دخول للطلاب والمعلمين */
+async function enrolled(token,id){
+ const q=new URLSearchParams({wstoken:token,wsfunction:"core_enrol_get_enrolled_users",moodlewsrestformat:"json",courseid:id,"options[0][name]":"userfields","options[0][value]":"id,fullname,roles,lastaccess,lastcourseaccess"});
+ const j=await(await fetch(root+"/webservice/rest/server.php",{method:"POST",body:q})).json();
+ if(!Array.isArray(j))throw Error(j.message||"خطأ من المنصة");return j}
+async function syncAccess(){
+ if(window.TT_OFFLINE)return notYet();if(reportBusy||syncing||publishing)return rsay("في عملية شغالة، استنى تخلص.");
+ const c=read(mine("cache"),null),key=mine("access");if(!c)return rsay("اعمل «مزامنة» من الصفحة الرئيسية أولًا.");
+ reportBusy=true;keepAwake(true);
+ try{const token=await getToken();if(!token)throw Error("ما قدرت أدخل خدمة البيانات بالمنصة. افحص كلمة المرور المحفوظة.");
+  const courses=[],teachers={},failedC=[];let n=0,seen=false;
+  for(const course of c.courses){rsay("قراءة الدخول: "+(++n)+" من "+c.courses.length+" — خلي التطبيق مفتوح.");
+   try{const users=await enrolled(token,course.id),students=[];
+    for(const u of users){const roles=(u.roles||[]).map(r=>r.shortname).join(" ");if(u.lastcourseaccess||u.lastaccess)seen=true;
+     if(/student/i.test(roles))students.push([String(u.id),u.fullname,(u.lastcourseaccess||0)*1000]);
+     else if(/teacher/i.test(roles)){const t=teachers[u.id]||(teachers[u.id]={name:u.fullname,last:0,courses:[]});t.last=Math.max(t.last,(u.lastaccess||u.lastcourseaccess||0)*1000);t.courses.push([course.name,(u.lastcourseaccess||0)*1000])}}
+    courses.push({id:course.id,name:course.name,students})}catch{failedC.push(course.name)}}
+  if(!courses.length)throw Error("ما قدرت أقرأ أي مقرر.");
+  if(!seen)throw Error("المنصة ما بتعطي تاريخ آخر دخول لهذا الحساب.");
+  write(key,{at:Date.now(),courses,teachers:Object.values(teachers),failed:failedC});reportNote=""
+ }catch(e){reportNote="❌ "+e.message}
+ reportBusy=false;keepAwake(false);if($h("#rsync"))$h("#rsync").dataset.kind==="access"?showAccess():showActivity()}
+const reportHead=(data,kind)=>'<button type="button" id="rsync" data-kind="'+kind+'" style="width:100%;padding:13px;border:0;border-radius:12px;background:#0f7b55;color:#fff;font:inherit;margin-bottom:8px">🔄 مزامنة</button><p id="rm" role="status" style="margin:4px 0 10px;color:#6a6787">'+esc(reportNote||(data?"🕒 آخر مزامنة: "+dayStr(data.at)+(data.failed&&data.failed.length?" · "+data.failed.length+" مقرر ما انقرأ":""):"ما في تقرير محفوظ. اضغط «مزامنة»."))+"</p>";
+const keepFocus=(id,fn)=>{const e=$h(id);if(e)e.oninput=()=>{const pos=e.selectionStart;rf.q=e.value;fn();const n=$h(id);n.focus();n.setSelectionRange(pos,pos)}};
+/* الدخول إلى مودل */
+function accessModel(data){
+ const now=Date.now(),since=rf.period==="year"?new Date(schoolStart()+"T00:00:00").getTime():rf.period==="30"?now-30*864e5:1;
+ const all={},groups={};
+ for(const c of data.courses){const{subject,group}=courseParts(c.name),g=groups[group]||(groups[group]={name:group,students:{},subjects:{},courses:[]});g.courses.push(c.name);
+  const s=g.subjects[subject]||(g.subjects[subject]={n:0,in:0});
+  for(const[id,name,at]of c.students){for(const map of[all,g.students]){const x=map[id]||(map[id]={name,last:0,group});x.last=Math.max(x.last,at)}s.n++;if(at>=since)s.in++}}
+ const list=Object.values(all),entered=list.filter(x=>x.last>=since).length;
+ return{since,total:list.length,entered,risk:list.filter(x=>x.last<now-14*864e5),groups:Object.values(groups).map(g=>{const st=Object.values(g.students);return Object.assign(g,{list:st,in:st.filter(x=>x.last>=since).length})}).sort((a,b)=>a.name.localeCompare(b.name,"ar",{numeric:true}))}}
+function showAccess(){
+ const data=read(mine("access"),null),head=reportHead(data,"access");
+ if(!data){panel("الدخول إلى مودل",head);return wireReport()}
+ const m=accessModel(data),q=norm(rf.q);
+ const shown=m.groups.filter(g=>!q||norm(g.name+" "+g.courses.join(" ")).includes(q)||g.list.some(x=>norm(x.name).includes(q)));
+ const names=list=>list.map(x=>esc(x.name)+' <small style="color:#6a6787">'+(x.last?"آخر دخول "+dayStr(x.last):"ما دخل أبدًا")+"</small>").join("<br>");
+ panel("الدخول إلى مودل",head
+  +tiles([tile(arNum(m.total),"الطلاب"),tile(arNum(m.entered),"دخلوا","#1c8a64"),tile(arNum(m.total-m.entered),"لم يدخلوا","#c24436"),tile(arNum(pctOf(m.entered,m.total))+"٪","النسبة","#1d63b8")])+bar(pctOf(m.entered,m.total))
+  +'<button type="button" data-open="risk" style="width:100%;padding:12px;border:1px solid #efb9b3;border-radius:12px;background:#fdeae8;color:#a3261b;font:inherit;margin-bottom:8px">⚠️ طلاب في خطر ('+arNum(m.risk.length)+") — ما دخلوا ولا مقرر من أسبوعين</button>"
+  +(rf.open==="risk"?rcard(names(m.risk.slice().sort((a,b)=>a.group.localeCompare(b.group,"ar",{numeric:true}))).replace(/^$/,"ما في.")):"")
+  +[["all","أي وقت"],["year","من بداية العام"],["30","آخر ٣٠ يومًا"]].map(([v,l])=>chip(l,'data-period="'+v+'"',rf.period===v)).join("")
+  +(rf.period==="year"?'<label>بداية العام الدراسي<input type="date" id="ryear" value="'+esc(schoolStart())+'" '+field+"></label>":"")
+  +'<input id="rq" placeholder="بحث بالاسم أو الشعبة أو المقرر" value="'+esc(rf.q)+'" '+field+">"
+  +shown.map(g=>{const out=g.list.filter(x=>x.last<m.since||(q&&norm(x.name).includes(q))),open=rf.open===g.name;
+    return rcard('<button type="button" data-open="'+esc(g.name)+'" style="display:flex;justify-content:space-between;width:100%;border:0;background:none;padding:0;font:inherit;color:inherit"><b>'+esc(g.name)+'</b><b style="color:#0f7b55">'+arNum(pctOf(g.in,g.list.length))+"٪ "+(open?"▲":"▼")+"</b></button>"+bar(pctOf(g.in,g.list.length))
+     +'<small style="color:#6a6787">دخلوا '+arNum(g.in)+" من "+arNum(g.list.length)+" • لم يدخلوا "+arNum(g.list.length-g.in)+'</small><div style="margin-top:6px">'+Object.entries(g.subjects).map(([s,v])=>'<span style="display:inline-block;background:#f1f0fa;border-radius:10px;padding:3px 9px;margin:0 0 5px 5px;font-size:13px">'+esc(s)+" "+arNum(pctOf(v.in,v.n))+"٪</span>").join("")+"</div>"
+     +(open?'<div style="border-top:1px solid #eee;padding-top:6px">'+(names(out)||"الكل دخلوا.")+"</div>":""))}).join("")
+  +exportBar());
+ wireReport(showAccess,()=>({name:"تقرير الدخول إلى مودل",title:"تقرير الدخول إلى مودل",subtitle:"الطلاب "+m.total+" • دخلوا "+m.entered+" • لم يدخلوا "+(m.total-m.entered),columns:["الشعبة","الطالب","آخر دخول","دخل"],
+  rows:shown.flatMap(g=>g.list.map(x=>[g.name,x.name,x.last?dayStr(x.last):"ما دخل",x.last>=m.since?"نعم":"لا"])),
+  cards:shown.map(g=>({head:g.name+" — "+pctOf(g.in,g.list.length)+"٪",lines:["دخلوا "+g.in+" من "+g.list.length,Object.entries(g.subjects).map(([s,v])=>s+" "+pctOf(v.in,v.n)+"٪").join(" • ")],other:g.list.filter(x=>x.last<m.since).length?"لم يدخلوا: "+g.list.filter(x=>x.last<m.since).map(x=>x.name).join("، "):""}))}));
+ keepFocus("#rq",showAccess);const y=$h("#ryear");if(y)y.onchange=()=>{write(mine("yearstart"),y.value);showAccess()}}
+function wireReport(redraw,data){
+ const s=$h("#rsync");if(s)s.onclick=e=>{e.stopPropagation();reportNote="";syncAccess()};
+ home.querySelectorAll("[data-period]").forEach(b=>b.onclick=e=>{e.stopPropagation();rf.period=b.dataset.period;redraw()});
+ home.querySelectorAll("[data-chip]").forEach(b=>b.onclick=e=>{e.stopPropagation();rf.chip=b.dataset.chip;redraw()});
+ home.querySelectorAll("[data-open]").forEach(b=>b.onclick=e=>{e.stopPropagation();rf.open=rf.open===b.dataset.open?"":b.dataset.open;const y=home.scrollTop;redraw();home.scrollTop=y});
+ home.querySelectorAll("[data-ex]").forEach(b=>b.onclick=e=>{e.stopPropagation();exportData(data(),b.dataset.ex)})}
+/* نشاط المعلمين: آخر دخول والمتابعة الأسبوعية */
+const typePick=()=>'<label style="font-weight:bold">التقرير<select id="rtype" '+field+'><option value="last"'+(rf.type==="last"?" selected":"")+'>آخر دخول</option><option value="week"'+(rf.type==="week"?" selected":"")+">المتابعة الأسبوعية</option><option disabled>التغذية الراجعة (قريبًا)</option><option disabled>سجل الأحداث (قريبًا)</option></select></label>";
+const wireType=()=>{const t=$h("#rtype");if(t)t.onchange=()=>{rf.type=t.value;rf.chip="";rf.q="";rf.open="";reportNote="";showActivity()}};
+const daysAgo=ms=>{const a=new Date();a.setHours(0,0,0,0);const b=new Date(ms);b.setHours(0,0,0,0);return Math.round((a-b)/864e5)};
+function showActivity(){
+ if(rf.type==="week")return showWeekly();
+ const data=read(mine("access"),null),head=typePick()+reportHead(data,"activity");
+ if(!data){panel("نشاط المعلمين",head);wireReport();return wireType()}
+ const kindOf=t=>!t.last?"old":daysAgo(t.last)<=0?"today":daysAgo(t.last)<=7?"week":"old",badge=t=>!t.last?"ما دخل":daysAgo(t.last)<=0?"اليوم":daysAgo(t.last)===1?"أمس":"منذ "+arNum(daysAgo(t.last))+" يوم";
+ const count=k=>data.teachers.filter(t=>kindOf(t)===k).length,q=norm(rf.q);
+ const list=data.teachers.filter(t=>(!rf.chip||kindOf(t)===rf.chip)&&(!q||norm(t.name+" "+t.courses.map(c=>c[0]).join(" ")).includes(q))).sort((a,b)=>b.last-a.last);
+ panel("نشاط المعلمين",head
+  +tiles([tile(arNum(data.teachers.length),"المعلمون"),tile(arNum(count("today")),"دخلوا اليوم","#1c8a64"),tile(arNum(count("week")),"١–٧ أيام"),tile(arNum(count("old")),"أكثر من أسبوع","#c24436")])
+  +'<input id="rq" placeholder="بحث باسم المعلم أو المقرر" value="'+esc(rf.q)+'" '+field+">"
+  +[["","الكل"],["today","اليوم"],["week","١–٧ أيام"],["old","أكثر من أسبوع"]].map(([v,l])=>chip(l,'data-chip="'+v+'"',rf.chip===v)).join("")
+  +list.map(t=>{const open=rf.open===t.name,col=kindOf(t)==="old"?"#a3261b":"#0f7b55";return rcard('<button type="button" data-open="'+esc(t.name)+'" style="display:flex;justify-content:space-between;width:100%;border:0;background:none;padding:0;font:inherit;color:inherit"><b>'+esc(t.name)+'</b><b style="color:'+col+'">'+badge(t)+" "+(open?"▲":"▼")+'</b></button><small style="color:#6a6787">'+arNum(t.courses.length)+" مقررات • آخر دخول "+(t.last?dayStr(t.last):"—")+"</small>"
+    +(open?'<div style="border-top:1px solid #eee;margin-top:6px;padding-top:6px">'+t.courses.map(c=>esc(c[0])+'<br><small style="color:#6a6787">'+(c[1]?"دخل المقرر "+dayStr(c[1]):"ما دخل المقرر")+"</small>").join("<br>")+"</div>":""))}).join("")
+  +exportBar());
+ wireReport(showActivity,()=>({name:"نشاط المعلمين - آخر دخول",title:"نشاط المعلمين — آخر دخول",subtitle:"المعلمون "+list.length,columns:["المعلم","عدد المقررات","آخر دخول","منذ"],rows:list.map(t=>[t.name,t.courses.length,t.last?dayStr(t.last):"",badge(t)]),cards:list.map(t=>({head:t.name,lines:[t.courses.length+" مقررات • آخر دخول "+(t.last?dayStr(t.last):"—")+" ("+badge(t)+")"],other:""}))}));
+ wireType();keepFocus("#rq",showActivity)}
+/* المتابعة الأسبوعية */
+const weekList=c=>{const m={};for(const x of c.courses)for(const s of x.sections)if(s.n>0&&!m[s.n])m[s.n]=s.t;return Object.entries(m).map(([n,t])=>[+n,t]).sort((a,b)=>a[0]-b[0])};
+async function courseEvents(id){
+ const q=new URLSearchParams({id,chooselog:1,logreader:"logstore_standard",download:"csv",lang:"en"});
+ const r=await get(root+"/report/log/index.php?"+q),data=parseCSV(r.text),head=data[0]||[];
+ const iD=head.findIndex(h=>/^description$/i.test(h)),iN=head.findIndex(h=>/^user full name$/i.test(h));
+ if(!r.ok||iD<0)throw Error("ما إلك صلاحية عرض السجلات");
+ return data.slice(1).map(row=>{const d=String(row[iD]||"");return{d,who:row[iN],user:(d.match(/user with id '(\d+)'/)||[])[1],cm:(d.match(/course module id '(\d+)'/)||[])[1]}}).filter(x=>x.cm)}
+async function wsCall(token,fn,params){
+ const q=new URLSearchParams(Object.assign({wstoken:token,wsfunction:fn,moodlewsrestformat:"json"},params));
+ const j=await(await fetch(root+"/webservice/rest/server.php",{method:"POST",body:q})).json();
+ if(!j||j.exception)throw Error((j&&j.message)||"خطأ من المنصة");return j}
+// submissions waiting and graded for the assignments of one week
+async function grading(token,courseid,cms){
+ const all=await wsCall(token,"mod_assign_get_assignments",{"courseids[0]":courseid});
+ const ids=(all.courses||[]).flatMap(c=>c.assignments||[]).filter(a=>cms.includes(String(a.cmid))).map(a=>a.id);
+ if(!ids.length)return{sent:0,done:0};
+ const params={};ids.forEach((id,i)=>params["assignmentids["+i+"]"]=id);
+ const subs=await wsCall(token,"mod_assign_get_submissions",params),marks=await wsCall(token,"mod_assign_get_grades",params);
+ let sent=0,done=0;
+ for(const a of subs.assignments||[]){const graded=new Set((((marks.assignments||[]).find(x=>x.assignmentid===a.assignmentid)||{}).grades||[]).filter(g=>+g.grade>=0&&g.grade!=="").map(g=>g.userid));
+  for(const s of a.submissions||[])if(s.status==="submitted"){sent++;if(graded.has(s.userid))done++}}
+ return{sent,done}}
+function weekRow(course,cms,events,students,mark){
+ const ids=cms.map(x=>x.id),of=m=>cms.filter(x=>x.module===m),row={name:course.name,total:cms.length,forum:of("forum").length,assign:of("assign").length,quiz:of("quiz").length,
+  other:cms.filter(x=>!["forum","assign","quiz","label"].includes(x.module)).map(x=>x.name),posts:null,acts:null,who:[],sent:mark?mark.sent:null,done:mark?mark.done:null};
+ if(events){const who={},seen=new Set();row.posts=0;row.acts=0;
+  const add=(e,k)=>{const w=who[e.who]||(who[e.who]={"أنشأ":0,"موضوع":0,"رد":0,"صحّح":0});w[k]++};
+  for(const e of events){if(!ids.includes(e.cm))continue;const student=students.has(e.user);let m;
+   if(student){if(/has created the (discussion|post)|has submitted the (submission|attempt)/.test(e.d))row.acts++;continue}
+   if(/created the '\w+' activity/.test(e.d))add(e,"أنشأ");
+   else if(/has created the discussion/.test(e.d)){row.posts++;add(e,"موضوع")}
+   else if(/has created the post/.test(e.d))add(e,"رد");
+   else if(m=e.d.match(/has graded the submission (?:with id )?'?(\d+)/)){if(!seen.has(m[1])){seen.add(m[1]);add(e,"صحّح")}}}
+  row.who=Object.entries(who).map(([n,w])=>[n,Object.entries(w).filter(x=>x[1]).map(x=>x[0]+" "+x[1]).join("، ")])}
+ return row}
+const hasWork=r=>r.assign+r.quiz>0;
+const gradeOk=r=>hasWork(r)&&r.sent!==null&&r.done>=r.sent;
+const score=r=>(r.forum?1:0)+(r.posts?1:0)+(hasWork(r)?1:0)+(gradeOk(r)?1:0);
+async function readWeek(){
+ if(window.TT_OFFLINE)return notYet();if(reportBusy||syncing||publishing)return rsay("في عملية شغالة، استنى تخلص.");
+ const c=read(mine("cache"),null),key=mine("weekly"),week=+rf.week;
+ const chosen=c.courses.filter(x=>{const p=courseParts(x.name);return(!rf.subject||p.subject===rf.subject)&&(!rf.group||p.group===rf.group)});
+ reportBusy=true;keepAwake(true);
+ try{const token=await getToken(),rows=[],failedC=[];let n=0,noLog=0,noGrade=0;
+  for(const course of chosen){rsay("قراءة الأسبوع: "+(++n)+" من "+chosen.length+" — خلي التطبيق مفتوح.");
+   try{const st=await courseState(course.id),sec=st.sections.find(s=>s.n===week),cms=sec?st.cms.filter(x=>x.section===sec.id):[];
+    let events=null,mark=null,students=new Set();
+    if(cms.length){try{events=await courseEvents(course.id)}catch{noLog++}
+     if(token){try{students=new Set((await enrolled(token,course.id)).filter(u=>(u.roles||[]).some(r=>/student/i.test(r.shortname))).map(u=>String(u.id)))}catch{}
+      try{mark=await grading(token,course.id,cms.filter(x=>x.module==="assign").map(x=>x.id))}catch{noGrade++}}else noGrade++;
+     if(events&&!students.size)events=null}
+    else{events=[];mark={sent:0,done:0}}
+    rows.push(weekRow(course,cms,events,students,mark))}catch{failedC.push(course.name)}}
+  if(!rows.length)throw Error("ما قدرت أقرأ أي مقرر.");
+  const all=read(key,{});all[week]={at:Date.now(),rows,failed:failedC,noLog,noGrade};write(key,all);reportNote=""
+ }catch(e){reportNote="❌ "+e.message}
+ reportBusy=false;keepAwake(false);if($h("#rweek"))showWeekly()}
+function showWeekly(){
+ const c=read(mine("cache"),null);
+ if(!c){panel("نشاط المعلمين",typePick()+"<p>اعمل «مزامنة» من الصفحة الرئيسية أولًا.</p>");return wireType()}
+ const weeks=weekList(c);if(!weeks.some(w=>w[0]===+rf.week))rf.week=read(mine("lastweek"),weeks[0]&&weeks[0][0]);
+ const title=(weeks.find(w=>w[0]===+rf.week)||[0,""])[1],parts=c.courses.map(x=>courseParts(x.name));
+ const uniq=k=>[...new Set(parts.map(p=>p[k]))].sort((a,b)=>a.localeCompare(b,"ar",{numeric:true}));
+ const sel=(id,label,first,list,cur)=>'<label style="font-weight:bold">'+label+'<select id="'+id+'" '+field+">"+(first?'<option value="">'+first+"</option>":"")+list.map(([v,l])=>'<option value="'+esc(v)+'"'+(String(v)===String(cur)?" selected":"")+">"+esc(l)+"</option>").join("")+"</select></label>";
+ const data=read(mine("weekly"),{})[rf.week];
+ const rows=data?data.rows.filter(r=>{const p=courseParts(r.name);return(!rf.subject||p.subject===rf.subject)&&(!rf.group||p.group===rf.group)}):[];
+ const tests={"":()=>true,forum:r=>!r.forum,work:r=>!hasWork(r),grade:r=>r.sent!==null&&r.done<r.sent},shown=rows.filter(tests[rf.chip]||tests[""]);
+ const sent=rows.reduce((n,r)=>n+(r.sent||0),0),done=rows.reduce((n,r)=>n+(r.done||0),0),yes=v=>v===null?"؟":v?"✓":"✗";
+ const line=r=>"منتدى "+yes(!!r.forum)+" • منشور "+yes(r.posts===null?null:r.posts>0)+(r.posts?" ("+r.posts+")":"")+" • اختبار "+(r.quiz?"✓":"✗")+" • واجب "+(r.assign?"✓"+(r.assign>1?" ×"+r.assign:""):"✗")+(r.sent===null?" • التصحيح ؟":r.sent?" • التصحيح "+r.done+" من "+r.sent:"");
+ panel("نشاط المعلمين",typePick()
+  +sel("rweek","الأسبوع","",weeks,rf.week)+'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+sel("rsubject","المادة","كل المواد",uniq("subject").map(x=>[x,x]),rf.subject)+sel("rgroup","الصف والشعبة","كل الصفوف",uniq("group").map(x=>[x,x]),rf.group)+"</div>"
+  +'<button type="button" id="rread" style="width:100%;padding:13px;border:0;border-radius:12px;background:#0f7b55;color:#fff;font:inherit">📊 '+(data?"إعادة قراءة الأسبوع":"قراءة الأسبوع")+'</button><p id="rm" role="status" style="color:#6a6787">'+esc(reportNote||(data?"🕒 آخر تقرير: "+dayStr(data.at)+(data.noLog?" · سجلات "+data.noLog+" مقرر ما انقرأت":"")+(data.noGrade?" · تصحيح "+data.noGrade+" مقرر ما انقرأ":"")+(data.failed.length?" · "+data.failed.length+" مقرر ما انقرأ":""):"ما في تقرير محفوظ لهذا الأسبوع."))+"</p>"
+  +(data?tiles([tile(arNum(rows.length),"مقررًا"),tile(arNum(rows.filter(r=>r.forum).length),"فيها منتدى","#1c8a64"),tile(arNum(rows.filter(hasWork).length),"فيها واجب أو اختبار"),tile(sent?arNum(pctOf(done,sent))+"٪":"—","التصحيح","#1d63b8")])
+   +[["","الكل"],["forum","ينقصه منتدى"],["work","ينقصه واجب"],["grade","تصحيح ناقص"]].map(([v,l])=>chip(l+" "+arNum(rows.filter(tests[v]).length),'data-chip="'+v+'"',rf.chip===v)).join("")
+   +shown.map(r=>{const open=rf.open===r.name,n=score(r),col=n===4?"#0f7b55":n>=2?"#9a6b00":"#a3261b";return rcard('<button type="button" data-open="'+esc(r.name)+'" style="display:flex;justify-content:space-between;gap:8px;width:100%;border:0;background:none;padding:0;font:inherit;color:inherit;text-align:right"><b>'+esc(r.name)+'</b><b style="color:'+col+';white-space:nowrap">'+arNum(n)+"/"+arNum(4)+" "+(open?"▲":"▼")+'</b></button><small style="color:#6a6787">'+esc(line(r))+"</small>"
+     +(open?'<div style="border-top:1px solid #eee;margin-top:6px;padding-top:6px">عدد النشاطات: '+arNum(r.total)+"<br>تفاعلات الطلاب: "+(r.acts===null?"؟":arNum(r.acts))+"<br>من قام بها: "+(r.who.map(w=>"<b>"+esc(w[0])+"</b>: "+esc(w[1])).join("<br>")||"—")+(r.other.length?'<br><span style="color:#9a6b00">أخرى: '+esc(r.other.join("، "))+"</span>":"")+"</div>":""))}).join("")
+   +exportBar():""));
+ $h("#rweek").onchange=e=>{rf.week=+e.target.value;write(mine("lastweek"),rf.week);reportNote="";showWeekly()};
+ $h("#rsubject").onchange=e=>{rf.subject=e.target.value;showWeekly()};$h("#rgroup").onchange=e=>{rf.group=e.target.value;showWeekly()};
+ $h("#rread").onclick=e=>{e.stopPropagation();reportNote="";write(mine("lastweek"),+rf.week);readWeek()};
+ wireType();
+ wireReport(showWeekly,()=>({name:"تقرير أسبوعي - "+title,title:"التقرير الأسبوعي للمقررات",subtitle:title+" • "+(rf.subject||"كل المواد")+" • "+(rf.group||"كل الصفوف"),
+  columns:["المقرر","العلامة من 4","منتدى","عدد المنشورات","اختبار","واجبات","التسليمات","المصحّح","النشاطات","تفاعلات الطلاب","من قام بها","أخرى"],
+  rows:shown.map(r=>[r.name,score(r),r.forum?"نعم":"لا",r.posts===null?"؟":r.posts,r.quiz?"نعم":"لا",r.assign,r.sent===null?"؟":r.sent,r.done===null?"؟":r.done,r.total,r.acts===null?"؟":r.acts,r.who.map(w=>w[0]+": "+w[1]).join(" | "),r.other.join("، ")]),
+  cards:shown.map(r=>({head:r.name+"  ("+score(r)+"/4)",lines:[line(r)+" • النشاطات "+r.total+(r.acts===null?"":" • تفاعلات الطلاب "+r.acts)].concat(r.who.map(w=>w[0]+": "+w[1])),other:r.other.length?"أخرى: "+r.other.join("، "):""}))}))}
 function featureClick(g,u){
- if(g==="forms")refreshForms();else if(g==="sync")sync();else if(g==="settings")showSettings();
+ if(g==="access"){rf.q="";rf.open="";reportNote="";showAccess()}else if(g==="activity"){rf.q="";rf.open="";rf.chip="";reportNote="";showActivity()}else if(g==="soon")flash("قريبًا، بعد ما نتفق على تفاصيلها.");else if(g==="forms")refreshForms();else if(g==="sync")sync();else if(g==="settings")showSettings();
  else if(g==="passwords")showPasswords();else if(g==="pwrole"){pwRole=u;showPasswords()}else if(g==="supportopen"){location.href=root+"/enrol/emis/password_support.php"}else if(g==="pwpick")showPerson(u);
  else if(g==="pwback")showPasswords();else if(g==="pwindex")sync()
  
