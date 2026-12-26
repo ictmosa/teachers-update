@@ -1,4 +1,4 @@
-// v=19
+// v=20
 // ==UserScript==
 // @name         متابعة المعلمين
 // @version      1.0
@@ -80,7 +80,8 @@ async function fetchName(force){
  return name}
 const card=(title,body)=>'<div style="background:#fff;border:1px solid #e1def0;border-radius:14px;padding:14px;margin-bottom:12px"><b>'+title+"</b>"+body+"</div>";
 const action=(label,go,user)=>'<button data-go="'+go+'"'+(user===undefined?"":' data-user="'+esc(user)+'"')+' style="padding:9px 14px;margin:8px 0 0 8px;border:0;border-radius:10px;background:#3b3486;color:#fff">'+label+"</button>";
-const NEWS=[[22,["استيراد من مقرر، ونقل وحذف النشاطات والموارد"]],
+const NEWS=[[23,["إصلاح الدخول التلقائي للمنصة","خيارات الأنواع بتنقرأ مرة وحدة، وحفظ الأقسام صار أسرع"]],
+[22,["استيراد من مقرر، ونقل وحذف النشاطات والموارد"]],
 [21,["رفع ملف ومجلد ومحتوى تفاعلي وH5P وسكورم ورزمة IMS","إنشاء كتاب ودرس وقاعدة بيانات وقاموس وإفادة وورشة عمل"]],
 [20,["البرنامج بيفتح على الرئيسية مباشرة","الدخول للمنصة بالخلفية، وتبديل المعلمين بدون كتابة","خروج من المنصة لما تسكّر البرنامج","تعديل كلمة المرور المحفوظة لكل معلم"]],
 [19,["كل الشاشات ثابتة على اليمين"]],
@@ -93,7 +94,7 @@ const versionCard=()=>{let n=0;try{n=app.build?app.build():0}catch{}
 const netInfo=()=>{if(!app.netState)return{s:"offline"};try{return JSON.parse(app.netState())}catch{return{}}};
 function netBody(){
  const n=netInfo();
- if(n.s==="fail")return'<b style="color:#a3303a">ما زبط الدخول للمنصة</b><p style="margin:6px 0">'+esc(n.m||"")+"</p>"+action("تعديل كلمة المرور","editpw",meAcc().u)+action("إعادة المحاولة","retry")+action("صفحة الدخول","openlogin");
+ if(n.s==="fail")return'<b style="color:#a3303a">ما زبط الدخول للمنصة</b><p style="margin:6px 0">'+esc(n.m||"")+"</p>"+action("تعديل كلمة المرور","editpw",meAcc().u)+action("إعادة المحاولة","retry")+action("صفحة الدخول","openlogin")+(n.r?'<details style="margin-top:10px"><summary>تقرير المشكلة (صوّره وابعته)</summary><pre style="white-space:pre-wrap;font:13px monospace;direction:rtl">'+esc(n.r)+"</pre></details>":"");
  if(n.s==="none")return"<b>مش داخل بأي حساب</b><br>"+action("تسجيل الدخول","openlogin");
  if(n.s==="offline")return"<b>لا يوجد اتصال بالمنصة</b><p style=\"margin:6px 0\">بتقدر تحضّر وتشوف المحفوظ.</p>"+action("إعادة المحاولة","retry");
  return"⏳ جارٍ الدخول للمنصة…"}
@@ -112,6 +113,7 @@ function showSettings(){
  +card("المعلم الحالي",'<p id="ttname">'+esc((me&&me.n)||myName||(me&&me.u)||"…")+"</p>"+(me&&app.editPassword?action("تعديل كلمة المرور","editpw",me.u):""))
  +(app.accountList?card("التبديل بين المعلمين",others+"<div>"+action("+ إضافة معلم","switch","")+action("نسيان كل الحسابات","forget")+"</div>"):card("التبديل بين المعلمين","<p>ثبّت آخر نسخة من التطبيق لتفعيل هاي الميزة.</p>"))
  +card("رابط المنصة المحفوظ",'<p dir="ltr" style="word-break:break-all">'+esc((app.site&&app.site())||root)+"</p>"+action("تغيير الرابط","change"))
+ +card("خيارات الأنواع",'<p style="margin:6px 0">بتنقرأ مرة وحدة وبتضل محفوظة. حدّثها بس إذا المنصة غيّرت إشي.</p><p id="ttforms" role="status" style="margin:6px 0"></p>'+action("تحديث خيارات الأنواع","forms"))
  +versionCard()
  +updateCard()+"</div>";
  home.style.display="block";
@@ -123,7 +125,7 @@ nav.onclick=e=>{const b=e.target.closest("button");if(!b)return;const t=b.datase
 home.onclick=e=>{const b=e.target.closest("button");if(!b)return;const g=b.dataset.go,u=b.dataset.url;
  if(!g&&!u)return;
  if(g==="editpw")return app.editPassword(b.dataset.user);if(g==="openlogin")return app.openLogin();
- if(window.TT_OFFLINE&&(u||g==="sync"||g==="site"||g==="supportopen"||g==="publish"||(g&&g.startsWith("/"))))return notYet();
+ if(window.TT_OFFLINE&&(u||g==="sync"||g==="forms"||g==="site"||g==="supportopen"||g==="publish"||(g&&g.startsWith("/"))))return notYet();
  if(syncing&&(u||g==="supportopen"||(g&&g.startsWith("/")))){ask("المزامنة شغالة، وإذا فتحت صفحة تانية بتوقف. تكمل؟").then(ok=>{if(ok){syncing=false;home.onclick(e)}});return}
  if(u){if(u.startsWith(root+"/"))location.href=u;return}
  if(g==="home")showHome();else if(g==="report")showReport(false);else if(g==="week")showReport(true);
@@ -364,6 +366,13 @@ async function fetchForm(kind){
   const{d}=await page("/course/modedit.php?add="+kind+"&type=&course="+course.id+"&section=1&return=0&sr=0"),f=parseForm(d);
   if(f){const all=savedForms();all[kind]=f;write(mine("forms"),all);return f}}catch(e){last=e.message}}
  throw Error(last)}
+let filling=false;
+// reads, in the background, only the types that were never read
+async function fillForms(){
+ if(filling||window.TT_OFFLINE)return;filling=true;
+ try{for(const k of formKinds){if(k in savedForms())continue;
+  try{await fetchForm(k)}catch{const all=savedForms();all[k]=false;write(mine("forms"),all)}}}
+ catch{}filling=false}
 async function saveForms(say){let n=0,failed=0;for(const k of formKinds){say("حفظ خيارات الأنواع: "+(++n)+" من "+formKinds.length);try{await fetchForm(k)}catch{failed++}}return failed}
 function optionHtml(sections,opts){
  const box4='style="width:100%;box-sizing:border-box;padding:9px;margin:4px 0 10px;border:1px solid #cfcbe4;border-radius:10px;font:inherit;background:#fff;color:#221f3a"';
@@ -642,7 +651,7 @@ async function saveSections(say){
   try{const st=JSON.parse(await ajax("core_courseformat_get_state",{courseid:c.id}));sections=st.section.map(x=>({n:+(x.number??x.section),t:x.title}));forums=stateForums(st)}catch{failed++}
   out.push({id:c.id,name:c.fullname,category:c.coursecategory||"",url:c.viewurl,sections,forums})}
  if(failed===list.length)throw Error("ما قدرت أقرأ الأقسام. المحفوظ ما تغيّر.");
- write(key,Object.assign(read(key,old),{courses:out,secAt:failed?(old.secAt||old.at):Date.now()}));await saveForms(say);return failed}
+ write(key,Object.assign(read(key,old),{courses:out,secAt:failed?(old.secAt||old.at):Date.now()}));fillForms();return failed}
 function prepAlert(){
  const c=read(mine("cache"),null);if(!c)return;
  sheet('<h3 style="margin:0 0 8px">⚠️ تنبيه قبل البدء</h3><p style="margin:0">أقسام المقررات بتتغيّر من الإدارة أسبوعيًا. احفظها قبل ما تحضّر.</p><p id="slast" style="font-weight:bold">آخر حفظ: '+esc(when(c.secAt||c.at))+'</p><p id="sm" role="status">'+(window.TT_OFFLINE?"لا يوجد اتصال الآن، فبتكمل على آخر حفظ.":"")+"</p>"+(window.TT_OFFLINE?"":btn("💾 حفظ أقسام المقررات الآن","ssave"))+btn("متابعة","sgo",true));
@@ -864,8 +873,14 @@ async function showTool(kind,note,keep){
      lines.push("✅ انتقل: "+x.name)}catch(err){lines.push("🔴 "+x.name+": "+err.message)}}
   }finally{toolBusy=false;keepAwake(false)}
   if(src.isConnected)showTool(kind,lines.join("\n"),from)}}
+async function refreshForms(){
+ const say=t=>{const e=$h("#ttforms");if(e)e.textContent=t};
+ if(!read(mine("cache"),null))return say("لازم «مزامنة» مرة وحدة أولًا.");
+ if(filling)return say("القراءة شغالة، استنى شوي.");filling=true;keepAwake(true);
+ try{const failed=await saveForms(say);say(failed?"انحفظت، ما عدا "+failed+" نوع.":"✅ انحفظت خيارات الأنواع.")}catch(e){say("❌ "+e.message)}
+ filling=false;keepAwake(false)}
 function featureClick(g,u){
- if(g==="sync")sync();else if(g==="settings")showSettings();
+ if(g==="forms")refreshForms();else if(g==="sync")sync();else if(g==="settings")showSettings();
  else if(g==="passwords")showPasswords();else if(g==="pwrole"){pwRole=u;showPasswords()}else if(g==="supportopen"){location.href=root+"/enrol/emis/password_support.php"}else if(g==="pwpick")showPerson(u);
  else if(g==="pwback")showPasswords();else if(g==="pwindex")sync()
  
