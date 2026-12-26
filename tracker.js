@@ -1,4 +1,4 @@
-// v=21
+// v=22
 // ==UserScript==
 // @name         متابعة المعلمين
 // @version      1.0
@@ -80,7 +80,8 @@ async function fetchName(force){
  return name}
 const card=(title,body)=>'<div style="background:#fff;border:1px solid #e1def0;border-radius:14px;padding:14px;margin-bottom:12px"><b>'+title+"</b>"+body+"</div>";
 const action=(label,go,user)=>'<button data-go="'+go+'"'+(user===undefined?"":' data-user="'+esc(user)+'"')+' style="padding:9px 14px;margin:8px 0 0 8px;border:0;border-radius:10px;background:#3b3486;color:#fff">'+label+"</button>";
-const NEWS=[[25,["قسم التقارير: الدخول إلى مودل، آخر دخول للمعلمين، المتابعة الأسبوعية","تصدير Excel وPDF ومشاركة"]],
+const NEWS=[[26,["محاولة أدق للدخول التلقائي","اسم المستخدم المحفوظ بيظهر بنافذة تعديل كلمة المرور"]],
+[25,["قسم التقارير: الدخول إلى مودل، آخر دخول للمعلمين، المتابعة الأسبوعية","تصدير Excel وPDF ومشاركة"]],
 [23,["إصلاح الدخول التلقائي للمنصة","خيارات الأنواع بتنقرأ مرة وحدة، وحفظ الأقسام صار أسرع"]],
 [22,["استيراد من مقرر، ونقل وحذف النشاطات والموارد"]],
 [21,["رفع ملف ومجلد ومحتوى تفاعلي وH5P وسكورم ورزمة IMS","إنشاء كتاب ودرس وقاعدة بيانات وقاموس وإفادة وورشة عمل"]],
