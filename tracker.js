@@ -1,4 +1,4 @@
-// v=16
+// v=17
 // ==UserScript==
 // @name         متابعة المعلمين
 // @version      1.0
@@ -56,7 +56,7 @@ const groups=[
 function header(title,back){return'<div style="background:#3b3486;color:#fff;padding:18px 16px;display:flex;justify-content:space-between;align-items:center"><b style="font-size:21px">'+title+"</b>"+(back?'<button data-go="home" style="padding:8px 14px;border:0;border-radius:8px">رجوع</button>':"")+"</div>"}
 function showHome(){
  box.style.display="none";mark("home");
- home.innerHTML=header("متابعة المعلمين")+'<div style="padding:4px 14px 30px">'+"<div style='margin-top:14px'>"+updateCard()+accountCard()+"</div>"+groups.map(([t,color,items])=>'<h3 style="color:'+color+';margin:18px 0 8px">'+t+'</h3><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">'+items.map(([icon,label,go])=>'<button data-go="'+go+'" style="background:#fff;color:#221f3a;border:1px solid #e1def0;border-radius:16px;padding:14px 4px;font-size:14px;min-height:96px"><span style="font-size:28px;display:block;margin-bottom:6px">'+icon+"</span>"+label+"</button>").join("")+"</div>").join("")+"</div>";
+ home.innerHTML=header("متابعة المعلمين")+'<div style="padding:4px 14px 30px">'+"<div style='margin-top:14px'>"+updateCard()+netCard()+accountCard()+"</div>"+groups.map(([t,color,items])=>'<h3 style="color:'+color+';margin:18px 0 8px">'+t+'</h3><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">'+items.map(([icon,label,go])=>'<button data-go="'+go+'" style="background:#fff;color:#221f3a;border:1px solid #e1def0;border-radius:16px;padding:14px 4px;font-size:14px;min-height:96px"><span style="font-size:28px;display:block;margin-bottom:6px">'+icon+"</span>"+label+"</button>").join("")+"</div>").join("")+"</div>";
  home.style.display="block"}
 async function showList(title,fetchItems){
  home.innerHTML=header(title,true)+'<div style="padding:14px" id="ttl">جارٍ التحميل…</div>';const el=home.querySelector("#ttl");
@@ -71,6 +71,7 @@ const app=window.TTApp||{};
 const mark=t=>nav.querySelectorAll("button").forEach(b=>{b.style.background=b.dataset.tab===t?"#ecebfb":"none"});
 let myName="";
 async function fetchName(force){
+ if(window.TT_OFFLINE)return fullName();
  if(!force){const saved=fullName();if(saved)return saved}
  let name="";
  try{const token=await getToken();if(token){const q=new URLSearchParams({wstoken:token,wsfunction:"core_webservice_get_site_info",moodlewsrestformat:"json"});name=(await(await fetch(root+"/webservice/rest/server.php",{method:"POST",body:q})).json()).fullname||""}}catch{}
@@ -79,19 +80,34 @@ async function fetchName(force){
  return name}
 const card=(title,body)=>'<div style="background:#fff;border:1px solid #e1def0;border-radius:14px;padding:14px;margin-bottom:12px"><b>'+title+"</b>"+body+"</div>";
 const action=(label,go,user)=>'<button data-go="'+go+'"'+(user===undefined?"":' data-user="'+esc(user)+'"')+' style="padding:9px 14px;margin:8px 0 0 8px;border:0;border-radius:10px;background:#3b3486;color:#fff">'+label+"</button>";
-const NEWS=[[16,["كل الشاشات ثابتة على اليمين","تبديل الحساب بيدخل تلقائي من داخل البرنامج","البرنامج بيفتح على الصفحة الرئيسية","رقم التحديث وشو الجديد بالإعدادات"]],
-[15,["أسئلة الاختبار بخمسة أنواع، مع صور وإفادات"]],
-[14,["صندوق كتابة بأدوات التنسيق، وإدراج صورة وملف"]],
-[13,["قائمة «أضف نشاطًا أو موردًا»، وخيارات كل نوع، ومنشور في منتدى"]]];
+const NEWS=[[20,["البرنامج بيفتح على الرئيسية مباشرة","الدخول للمنصة بالخلفية، وتبديل المعلمين بدون كتابة","خروج من المنصة لما تسكّر البرنامج","تعديل كلمة المرور المحفوظة لكل معلم"]],
+[19,["كل الشاشات ثابتة على اليمين"]],
+[18,["أسئلة الاختبار بخمسة أنواع، مع صور وإفادات"]],
+[17,["صندوق كتابة بأدوات التنسيق، وإدراج صورة وملف"]],
+[16,["قائمة «أضف نشاطًا أو موردًا»، وخيارات كل نوع، ومنشور في منتدى"]]];
 const versionCard=()=>{let n=0;try{n=app.build?app.build():0}catch{}
- return card("التحديث",(n?'<p style="margin:6px 0;font-size:18px">رقم التحديث: <b>'+n+"</b></p>":"")+'<p id="ttup" role="status" style="margin:6px 0">نسخة الشاشات: '+NEWS[0][0]+"</p>"+(app.checkUpdate?action("فحص التحديث","update"):"")+'<p style="font-weight:bold;margin:12px 0 4px">شو الجديد</p>'+NEWS.map(([v,list],i)=>(i?'<details><summary style="color:#6a6787">نسخة الشاشات '+v+"</summary>":"")+'<ul style="margin:4px 0;padding-right:20px;padding-left:0">'+list.map(x=>"<li>"+x+"</li>").join("")+"</ul>"+(i?"</details>":"")).join(""))};
+ return card("التحديث",'<p style="margin:6px 0;font-size:18px">رقم التحديث: <b>'+(n||NEWS[0][0])+'</b></p><p id="ttup" role="status" style="margin:6px 0"></p>'+(app.checkUpdate?action("فحص التحديث","update"):"")+'<p style="font-weight:bold;margin:12px 0 4px">شو الجديد</p>'+NEWS.filter(([v])=>!n||v<=n).map(([v,list],i)=>(i?'<details><summary style="color:#6a6787">تحديث '+v+"</summary>":"")+'<ul style="margin:4px 0;padding-right:20px;padding-left:0">'+list.map(x=>"<li>"+x+"</li>").join("")+"</ul>"+(i?"</details>":"")).join(""))};
+/* ---------- حالة الدخول للمنصة ---------- */
+const netInfo=()=>{if(!app.netState)return{s:"offline"};try{return JSON.parse(app.netState())}catch{return{}}};
+function netBody(){
+ const n=netInfo();
+ if(n.s==="fail")return'<b style="color:#a3303a">ما زبط الدخول للمنصة</b><p style="margin:6px 0">'+esc(n.m||"")+"</p>"+action("تعديل كلمة المرور","editpw",meAcc().u)+action("إعادة المحاولة","retry")+action("صفحة الدخول","openlogin");
+ if(n.s==="none")return"<b>مش داخل بأي حساب</b><br>"+action("تسجيل الدخول","openlogin");
+ if(n.s==="offline")return"<b>لا يوجد اتصال بالمنصة</b><p style=\"margin:6px 0\">بتقدر تحضّر وتشوف المحفوظ.</p>"+action("إعادة المحاولة","retry");
+ return"⏳ جارٍ الدخول للمنصة…"}
+const netCard=()=>window.TT_OFFLINE?'<div id="ttnet" style="background:#fff;border:1px solid #e1def0;border-radius:14px;padding:12px;margin-bottom:12px">'+netBody()+"</div>":"";
+function flash(t){const e=document.createElement("div");e.className="ttui";e.setAttribute("role","status");e.textContent=t;e.style.cssText="position:fixed;bottom:76px;left:14px;right:14px;z-index:100003;background:#221f3a;color:#fff;border-radius:12px;padding:12px;text-align:center";document.body.append(e);setTimeout(()=>e.remove(),2600)}
+const notYet=()=>flash(netInfo().s==="signing"?"لحظة، جارٍ الدخول للمنصة…":"هذا بيلزمه دخول على المنصة.");
+window.__ttNet=()=>{const e=$h("#ttnet");if(e)e.innerHTML=netBody()};
+// keeps the open screen (and a typed draft) while the app moves to the platform page
+window.__ttLeave=()=>{if(home.style.display!=="none")write("resume",$h("#kind")?{screen:"prep",draft:draftFromForm()}:$h("#ttup")?{screen:"settings"}:null)};
 function showSettings(){
  mark("settings");box.style.display="none";
  let list=[];try{list=app.accountList?JSON.parse(app.accountList()):[]}catch{}
  const me=list.find(a=>a.active);
- const others=list.filter(a=>!a.active).map(a=>'<div style="border-top:1px solid #eee;margin-top:10px;padding-top:6px">'+esc(a.n||a.u)+"<br>"+action("دخول","switch",a.u)+action("حذف","remove",a.u)+"</div>").join("");
+ const others=list.filter(a=>!a.active).map(a=>'<div style="border-top:1px solid #eee;margin-top:10px;padding-top:6px">'+esc(a.n||a.u)+"<br>"+action("دخول","switch",a.u)+(app.editPassword?action("تعديل كلمة المرور","editpw",a.u):"")+action("حذف","remove",a.u)+"</div>").join("");
  home.innerHTML=header("الإعدادات")+'<div style="padding:14px">'
- +card("المعلم الحالي",'<p id="ttname">'+esc((me&&me.n)||myName||(me&&me.u)||"…")+"</p>")
+ +card("المعلم الحالي",'<p id="ttname">'+esc((me&&me.n)||myName||(me&&me.u)||"…")+"</p>"+(me&&app.editPassword?action("تعديل كلمة المرور","editpw",me.u):""))
  +(app.accountList?card("التبديل بين المعلمين",others+"<div>"+action("+ إضافة معلم","switch","")+action("نسيان كل الحسابات","forget")+"</div>"):card("التبديل بين المعلمين","<p>ثبّت آخر نسخة من التطبيق لتفعيل هاي الميزة.</p>"))
  +card("رابط المنصة المحفوظ",'<p dir="ltr" style="word-break:break-all">'+esc((app.site&&app.site())||root)+"</p>"+action("تغيير الرابط","change"))
  +versionCard()
@@ -100,8 +116,11 @@ function showSettings(){
  fetchName().then(n=>{const el=home.querySelector("#ttname");if(n&&el)el.textContent=n})}
 window.__ttUpdate=m=>{const el=home.querySelector("#ttup");if(el)el.textContent=m};
 nav.onclick=e=>{const b=e.target.closest("button");if(!b)return;const t=b.dataset.tab;
+ if(window.TT_OFFLINE&&t!=="home"&&t!=="settings")return notYet();
  if(t==="home")showHome();else if(t==="settings")showSettings();else{home.style.display="none";box.style.display="none";mark("site")}};
 home.onclick=e=>{const b=e.target.closest("button");if(!b)return;const g=b.dataset.go,u=b.dataset.url;
+ if(g==="editpw")return app.editPassword(b.dataset.user);if(g==="openlogin")return app.openLogin();
+ if(window.TT_OFFLINE&&(u||g==="sync"||g==="site"||g==="supportopen"||g==="publish"||(g&&g.startsWith("/"))))return notYet();
  if(syncing&&(u||g==="supportopen"||(g&&g.startsWith("/")))){ask("المزامنة شغالة، وإذا فتحت صفحة تانية بتوقف. تكمل؟").then(ok=>{if(ok){syncing=false;home.onclick(e)}});return}
  if(u){if(u.startsWith(root+"/"))location.href=u;return}
  if(g==="home")showHome();else if(g==="report")showReport(false);else if(g==="week")showReport(true);
@@ -134,7 +153,7 @@ const mine=k=>{const u=meAcc().u,key=k+":"+u;
  if(u!=="default"&&accounts.length===1&&read(key,null)===null){const old=read(k+":default",null);if(old!==null){write(key,old);write(k+":default",null)}}
  return key};
 const $h=s=>home.querySelector(s);
-const panel=(title,body)=>{box.style.display="none";home.innerHTML=header(title,!window.TT_OFFLINE)+'<div style="padding:14px">'+body+"</div>";home.style.display="block";home.scrollTop=0};
+const panel=(title,body)=>{box.style.display="none";home.innerHTML=header(title,true)+'<div style="padding:14px">'+body+"</div>";home.style.display="block";home.scrollTop=0};
 const field='style="width:100%;box-sizing:border-box;padding:11px;margin:4px 0 10px;border:1px solid #cfcbe4;border-radius:10px;font:inherit;background:#fff;color:#221f3a"';
 const doc=t=>new DOMParser().parseFromString(t,"text/html");
 async function page(path){const r=await fetch(root+path);const text=await r.text();if(/\/login\/index\.php/.test(r.url))throw Error("انتهت الجلسة. أعد تسجيل الدخول.");if(!r.ok)throw Error("المنصة رفضت فتح الصفحة (صلاحيات أو رابط غير موجود).");return{d:doc(text),url:r.url,html:text}}
@@ -254,7 +273,7 @@ function showPerson(uid){
  paint();q("pw1").oninput=paint;
  popup.querySelectorAll("[data-eye]").forEach(b=>b.onclick=()=>{const i=q(b.dataset.eye);i.type=i.type==="password"?"text":"password"});
  q("ttclose").onclick=closePopup;
- q("ttsite").onclick=()=>{location.href=root+"/local/studentpassword/change.php?courseid="+pwCourse+"&userid="+uid};
+ q("ttsite").onclick=()=>{if(window.TT_OFFLINE)return notYet();location.href=root+"/local/studentpassword/change.php?courseid="+pwCourse+"&userid="+uid};
  q("ttgo").onclick=()=>pwAction(p,false);if(q("ttdef"))q("ttdef").onclick=()=>pwAction(p,true)}
 const strong=p=>p.length>=7&&/[A-Z]/.test(p)&&/[a-z]/.test(p)&&/\d/.test(p)&&/[^A-Za-z0-9]/.test(p);
 async function changePassword(uid,pass){
@@ -275,13 +294,14 @@ async function defaultPassword(uid){
  return "St@"+m[0]}
 let pwBusy=false;
 async function pwAction(p,useDefault){
+ if(window.TT_OFFLINE)return notYet();
  if(pwBusy)return;pwBusy=true;
  const out=popup.querySelector("#pwm"),tell=(t,kind)=>{out.textContent=t;out.style.color=kind==="ok"?"#0f7b55":kind==="bad"?"#a3303a":"#221f3a";if(kind)out.scrollIntoView({block:"nearest"})};
  try{let pass;
   if(useDefault){tell("جارٍ قراءة سنة الميلاد…");pass=await defaultPassword(p.id)}
   else{pass=popup.querySelector("#pw1").value;if(pass!==popup.querySelector("#pw2").value)throw Error("الكلمتان غير متطابقتين.");if(!strong(pass))throw Error("الكلمة ما بتحقق الشروط.")}
   if(!await ask("تغيير كلمة مرور: "+p.name+(useDefault?"\nالكلمة الجديدة: "+pass:"")+"\nمتأكد؟"))tell("أُلغيت العملية، ما تغيّر إشي.");
-  else{tell("جارٍ التغيير…");const m=await changePassword(p.id,pass);tell((m.startsWith("تم")?"✅ ":"⚠️ ")+m+(useDefault?"\nالكلمة: "+pass:""),m.startsWith("تم")?"ok":"bad")}
+  else{tell("جارٍ التغيير…");const m=await changePassword(p.id,pass);if(m.startsWith("تم")&&p.u&&app.updatePassword)app.updatePassword(p.u,pass);tell((m.startsWith("تم")?"✅ ":"⚠️ ")+m+(useDefault?"\nالكلمة: "+pass:""),m.startsWith("تم")?"ok":"bad")}
  }catch(e){tell("❌ فشل: "+e.message,"bad")}
  pwBusy=false}
 
@@ -722,14 +742,17 @@ function featureClick(g,u){
  else if(g==="tpluse")showPrep(read("templates",[])[+u]);
  else if(g==="tpldel"){const v=read("templates",[]);v.splice(+u,1);write("templates",v);showPrep()}
  else if(g==="copyto"){const d=draftFromForm();if(!d.name)return $h("#pm").textContent="اكتب الاسم أولًا.";const k="outbox:"+u,c=read("cache:"+u,null);if(!c)return $h("#pm").textContent="هذا المعلم ما عمل مزامنة بعد.";d.courses=[];const list=read("templates",[]);write("templates",[...list,d]);$h("#pm").textContent="انحفظ كنموذج: بدّل للحساب التاني، واضغط «استخدام» واختر مقرراته."}
- else if(g==="retry")location.href=root+"/";
+ else if(g==="retry"){if(app.retrySignIn)app.retrySignIn();else location.href=root+"/"}
  else return false;return true}
-if(window.TT_OFFLINE){nav.style.display="none";home.style.bottom="0";showPrep();prepAlert()}else{
-mark("site");fetchName().then(n=>{const el=$h("#ttfull");if(n&&el)el.textContent=n});
+const resume=read("resume",null);if(resume)write("resume",null);
 $("ttx").textContent="رجوع";$("ttx").onclick=()=>{box.style.display="none";showHome()};
-if((app.startHome&&app.startHome())||/\/my\/?(index\.php)?$/.test(location.pathname)||location.href.replace(/\/(index\.php)?$/,"")===root)showHome();
+const restore=()=>{if(resume&&resume.screen==="prep")showPrep(resume.draft);else if(resume&&resume.screen==="settings")showSettings();else showHome()};
+if(window.TT_OFFLINE)showHome();else{
+mark("site");fetchName().then(n=>{const el=$h("#ttfull");if(n&&el)el.textContent=n});
+if(app.startHome&&app.startHome())restore();else if(/\/my\/?(index\.php)?$/.test(location.pathname)||location.href.replace(/\/(index\.php)?$/,"")===root)showHome();
 if(app.ready)app.ready();
-if(read("auto",false))publish()}$("ttr").onclick=()=>sync();$("ttf").onchange=$("ttt").onchange=render;
+if(read("auto",false))publish()}
+$("ttr").onclick=()=>sync();$("ttf").onchange=$("ttt").onchange=render;
 $("ttc").onclick=()=>{const cell=v=>{v=String(v??"");if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
  window.TTApp.share([["المعلم","المساق","النشاط","النوع","التاريخ"],...filtered().map(r=>[r.who,r.course,r.name,typeName(r.type),r.time])].map(r=>r.map(cell).join(",")).join("\r\n"))};
 })();
